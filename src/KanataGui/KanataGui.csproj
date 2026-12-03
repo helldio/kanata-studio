@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Startup/**</DefaultItemExcludes>
+    <AssemblyName>KanataGui</AssemblyName>
+    <Product>Kanata Studio</Product>
+    <Description>Visual keymap editor and launcher for Kanata.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="ProfileFiles.cs"/>
+    <InternalsVisibleTo Include="KanataGui.Checks" />
+    <ProjectReference Include="Startup/KanataGui.Startup.csproj"/>
+    <ProjectReference Include="../KanataGui.Core/KanataGui.Core.csproj" />
+  </ItemGroup>
+</Project>

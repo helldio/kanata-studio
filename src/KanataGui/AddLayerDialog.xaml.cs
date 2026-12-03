@@ -1,0 +1,76 @@
+using System.Windows;
+using KanataGui.Core;
+
+namespace KanataGui;
+
+internal enum LayerOperation { Add, Duplicate, Rename, Delete }
+
+public partial class AddLayerDialog : Window
+{
+    public Keymap Document { get; private set; }
+    public int SelectedLayer { get; private set; }
+    private readonly LayerOperation _operation;
+
+    public AddLayerDialog(Keymap document) : this(document, 0, LayerOperation.Add) { }
+
+    internal AddLayerDialog(Keymap document, int index, LayerOperation operation)
+    {
+        InitializeComponent();
+        Document = document;
+        SelectedLayer = index;
+        _operation = operation;
+        Title = operation + " layer";
+        ApplyButton.Content = operation.ToString();
+        string name = document.LayerNames[index];
+        int suffix = 1;
+        string stem = operation == LayerOperation.Duplicate ? name + "-copy" : "layer";
+        while (document.LayerNames.Contains(stem + suffix)) suffix++;
+        LayerName.Text = operation == LayerOperation.Rename ? name : stem + suffix;
+        TemplateField.Visibility = operation == LayerOperation.Add ? Visibility.Visible : Visibility.Collapsed;
+        if (operation == LayerOperation.Add)
+        {
+            TemplateChoice.ItemsSource = new[] { "Transparent keys" }.Concat(document.LayerNames.Select(n => $"Copy {n}"));
+            TemplateChoice.SelectedIndex = 0;
+        }
+        if (operation == LayerOperation.Delete)
+        {
+            NameField.Visibility = Visibility.Collapsed;
+            Prompt.Visibility = Visibility.Visible;
+            int references = document.ExternalLayerReferences(index);
+            Prompt.Text = $"Delete layer {name} and its bindings?";
+            if (index == 0) Prompt.Text += $" {document.LayerNames[1]} will become the base layer.";
+            if (references > 0)
+            {
+                Prompt.Text += $" This profile contains {references} reference(s) to {name}.";
+                TemplateField.Visibility = Visibility.Visible;
+                TemplateLabel.Content = "Redirect references to";
+                TemplateChoice.ItemsSource = document.LayerNames.Where(n => n != name);
+                TemplateChoice.SelectedIndex = 0;
+            }
+            ApplyButton.IsDefault = false;
+        }
+        else Loaded += (_, _) => { LayerName.Focus(); LayerName.SelectAll(); };
+    }
+
+    private void Apply(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Document = _operation switch
+            {
+                LayerOperation.Delete => Document.DeleteLayer(SelectedLayer, TemplateChoice.SelectedItem as string),
+                LayerOperation.Rename => Document.RenameLayer(SelectedLayer, LayerName.Text),
+                LayerOperation.Duplicate => Document.DuplicateLayer(SelectedLayer, LayerName.Text),
+                _ when TemplateChoice.SelectedIndex > 0 => Document.DuplicateLayer(TemplateChoice.SelectedIndex - 1, LayerName.Text),
+                _ => Document.AddLayer(LayerName.Text)
+            };
+            SelectedLayer = _operation switch
+            {
+                LayerOperation.Duplicate or LayerOperation.Add => Document.LayerNames.Count - 1,
+                _ => Math.Min(SelectedLayer, Document.LayerNames.Count - 1)
+            };
+            DialogResult = true;
+        }
+        catch (FormatException ex) { Error.Text = ex.Message; }
+    }
+}

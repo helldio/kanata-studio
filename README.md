@@ -1,0 +1,107 @@
+# Kanata Studio
+
+Kanata Studio is a Windows desktop editor for native Kanata keyboard profiles. Pick keys, compose actions, and edit aliases and combos visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](HANDOFF.md)
+
+## Build and run
+
+Use Windows, the .NET 10 SDK with Windows Desktop support, and a Kanata TTY executable. Development was verified with SDK 10.0.204 and Kanata 1.12.0 for Windows x64 (winIOv2). The solution uses framework references only. [Kanata releases](https://github.com/jtroo/kanata/releases)
+
+Run these PowerShell commands in the repository root.
+
+```powershell
+dotnet build KanataGui.slnx -m:1
+dotnet run --no-build --project src/KanataGui
+```
+
+The single-worker option also works on the development host where the default parallel build exits early. For a release build, use `dotnet build KanataGui.slnx -c Release -m:1` and add `-c Release` to the run command.
+
+## Edit a keymap
+
+1. Start with the compact identity-mapped keyboard or use **Open…** to select a UTF-8 `.kbd` profile. **New** restores the identity template.
+2. Choose a layer, or click **+** and enter a name. Start with transparent keys (`_`) or copy bindings from an existing layer. To reach a layer named `nav` while typing, assign `(layer-while-held nav)` to a key on your base layer.
+3. Click a key, then **Choose action…**. Click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata preview** to inspect the result. Click **Apply** in the picker and again in the binding dialog. **Edit native expression** also supports Enter to apply and Shift+Enter for a line break. **Cancel** discards the dialog's draft.
+4. An asterisk in the title and the **Unsaved edits** badge mark changes since the last open or save. **Save** (Ctrl+S) validates and writes the active file. The first save asks for a destination. **Export…** (Ctrl+Shift+S) chooses a destination and makes it the active profile. If another application changed the file on disk, direct save reports the conflict. Opening another profile, creating a new one, or closing the window prompts before discarding edits.
+
+### Keyboard view and layers
+
+**Physical layout** arranges the keys from the file's `defsrc`. Choose ANSI 60%, ABNT2 / ISO, 75% / TKL, or Split / Ortho Grid. Opening a profile selects a preset from its ISO, function, or navigation keys. The split view uses the authored rows with a gap between halves, or rows of twelve for a single-line source. Extra keys appear under **Custom keys**. Changing the view preserves the source order, layer bindings, and saved text. Use the scrollbars on a smaller window.
+
+Each keycap shows the physical key above its assigned action. Hover for the full native expression. A blue border marks the selected key. Amber marks an edited binding. The markers **TH**, **TD**, **M**, **LYR**, and **OVR** identify tap-hold, tap-dance, macro, layer activation, and fork/switch actions, including references to locally defined aliases.
+
+**Duplicate** copies the selected layer, including its formatting. **Rename** updates the declaration and matching activation actions, switch layer conditions, and disabled-combo entries in the main file. For an action targeting a simple local variable, Studio updates the operand and preserves the variable declaration. **Delete** asks for confirmation and offers a replacement when other definitions reference the layer. Deleting the base promotes the next layer. Keep at least one positional layer.
+
+The visual editor reads one nonempty top-level `defsrc` and positional `deflayer` forms in the main file. A layer must contain one action per source key. Each key shows its source name above its binding. Hover over a key to see the full expression. Adding a layer appends a native `deflayer` to the profile. Editing a binding replaces just that action. Use a text editor for layouts defined through includes, templates, or `deflayermap`. [Kanata configuration guide](https://jtroo.github.io/config.html)
+
+## Advanced actions
+
+**Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. Choose an entry to edit it, or create a named action to assign to a key. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
+
+| Picker | Controls |
+| --- | --- |
+| Layer | Select a named layer and an activation mode. Badges show the initial base layer and layers referenced by momentary or permanent actions. Both `layer-toggle` and `layer-while-held` activate a layer while held. |
+| Tap-hold | Set tap and hold timeouts and choose each action separately. The release-keys variant adds a multi-select physical keyboard for early taps. |
+| Tap-dance | Choose standard or eager recognition, set the timeout, and add an action for each successive tap. |
+| Macro | Add key/shortcut, Unicode text, and delay blocks. Drag the handle or use the arrows to reorder. Select release-cancel to stop playback on release. Number keys and millisecond delays have separate encodings. |
+| Fork | Pick base and alternate actions and the triggering modifiers. **Suppress modifiers** releases the selected modifiers for the alternate action. |
+| Switch | Add ordered rules for the active layer, held output key, or key history position (1–8). Choose the matching action and whether to break or continue. Set the default action for unmatched cases. |
+| Unicode | Enter a character or string. A single character generates one Unicode action. Longer text generates a macro of Unicode actions. |
+| Special | Set a one-shot modifier or layer and timeout, configure Caps Word capitalization and continuation keys, or select live reload, transparent, or no action. |
+
+Open **Combos…** to create, edit, or delete a global input chord. Click at least two keys, choose its output, set the timeout (40 ms initially), select a release behavior, and mark any disabled layers. Applying the first combo enables Kanata's required `concurrent-tap-hold` setting. Deleting a combo preserves the other rows and leaves this setting available for other bindings.
+
+The picker reads supported actions from existing profiles. An unfamiliar action can be retained in place or replaced. Studio preserves the surrounding source, including comments, line endings, unrelated definitions and includes. The parser resolves includes during validation. Visual selectors enumerate definitions in the main file.
+
+## Run the current layout
+
+Click **Run** (F5) to activate your current edits, including changes you have yet to export. Studio writes a temporary snapshot beside an opened profile so relative includes resolve in its directory. For a new profile it uses the temporary directory. Studio checks the snapshot with the selected Kanata executable and starts the same executable with that snapshot after a successful check. If validation fails, Studio opens the process log at the parser diagnostic.
+
+**Restart with edits** checks a fresh snapshot, then stops the owned process and starts Kanata with the new layout. A rejected snapshot leaves the previous session running. **Stop** and closing the window end the session. Studio removes its snapshot when the process exits. An opened profile needs a writable directory for the snapshot. A key bound to **Live reload** reloads the file used by that Kanata process.
+
+Ctrl+F5 restarts when changes are pending. Shift+F5 stops the owned process. The status bar shows the session state, executable, source profile and loaded snapshot. It continues to identify the running session if you open another profile. Expand **Process log** for validation diagnostics and recent live process output. Errors open the drawer automatically. Kanata's physical emergency exit is **LCtrl + Space + Esc**.
+
+## Export and reopen
+
+The status area shows the parser executable for this session. Studio looks on `PATH` for `kanata_windows_tty_winIOv2_x64.exe`, then `kanata.exe`. Open the gear menu and choose **Select Kanata binary…** to change the executable.
+
+Choose **Export…** and select a destination. The suggested filename is `kanata.kbd` for new profiles and the current filename for opened profiles. Confirm replacement if the file exists. Place any files referenced by relative includes at the corresponding paths under the destination directory. Studio writes a temporary sibling and runs Kanata there with `--check --no-wait --cfg`. A successful check moves the candidate to the chosen filename. Use **Open…** to reopen it.
+
+If the parser rejects the candidate, the process log shows its exit code and diagnostics. The temporary filename in the message refers to the edited document. Correct the binding or restore the referenced include and export again. A rejected export leaves your edits available and preserves the previous destination. For a write error, choose a writable directory or release the lock on the destination file.
+
+## Start Kanata at login
+
+**Windows.** Open or export a profile, open the gear menu, choose **Startup / Run on Login…**, enable **Start Kanata automatically on user login**, select a silent GUI binary, and apply. The matching TTY build must be beside it or on `PATH` so Studio can validate the saved profile. The selector lists installed GUI variants, including winIOv2, wintercept, and command-enabled builds. Studio creates **Kanata Studio.lnk** in the current user's Startup folder with the GUI executable as the target, `--cfg` and the saved profile as arguments, and the profile directory as the working directory.
+
+After enabling startup, opening or exporting another profile or selecting another binary refreshes the entry after a successful check. A new, untitled layout keeps the last saved login target until export. The status area shows **Active**, **Inactive**, or **Misconfigured** and the registered profile. A failed update displays the diagnostic and preserves the preceding entry. To remove a registration, clear the checkbox and apply.
+
+**Linux and macOS.** Build or run the portable startup project directly with the .NET 10 SDK. Pass the installed Kanata executable and the saved profile. Repeat `enable` to update either path. The following commands run from the repository root.
+
+```sh
+dotnet run --project src/KanataGui/Startup -- enable "/path/to/kanata" "/path/to/my profile.kbd"
+dotnet run --project src/KanataGui/Startup -- status
+dotnet run --project src/KanataGui/Startup -- disable
+```
+
+On Linux the helper writes `$XDG_CONFIG_HOME/autostart/kanata.desktop`, defaulting to `~/.config/autostart/kanata.desktop`. Use a desktop session with XDG autostart and an account with access to the configured input devices. On macOS it writes `~/Library/LaunchAgents/com.jtroo.kanata.plist` with a separate argument vector and working directory. The installed Kanata binary needs its normal device and Accessibility permissions. Entries take effect at the next graphical login. The helper reports a naming conflict if another program owns that entry. [XDG executable format](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html) · [Apple LaunchAgents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
+
+## Run the checks
+
+Build the solution first, then run the console harness in a Windows desktop session with matching Kanata TTY and GUI binaries installed.
+
+```powershell
+dotnet run --no-build --project tests/KanataGui.Checks
+```
+
+If the parser is outside `PATH`, append `-- "C:\path to Kanata\kanata_windows_tty_winIOv2_x64.exe"` to the command. The harness exercises WPF controls, advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints real parser diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks create, inspect, update and remove a Windows shortcut, desktop entry and LaunchAgent in a temporary directory. Any failed assertion exits nonzero.
+
+## Repository guide
+
+The WPF window owns the active immutable `Keymap`, selected layer, saved-text baseline, profile path, executable, and session handle. Each modal edits a draft and returns it on Apply. The portable parser indexes lists and atoms by offsets into the original UTF-8 text. Binding edits replace a single expression, and combo edits can replace individual fields. Export writes a sibling candidate, checks it with Kanata from the destination directory, and moves it into place on success.
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/KanataGui.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
+| `src/KanataGui/` | WPF editor, file dialogs, executable selection, parser invocation, and export |
+| `src/KanataGui/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
+| `tests/KanataGui.Checks/` | Document, parser, file handling, and WPF integration checks |
+
+The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](HANDOFF.md)

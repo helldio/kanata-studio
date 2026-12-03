@@ -1,0 +1,156 @@
+# Kanata Studio development handoff
+
+## Current checkpoint
+
+The dark WPF workspace groups file, definition and runtime commands. Direct Save validates a sibling candidate and checks the saved baseline before replacing an existing file. Layer duplication, reference-aware rename and confirmed deletion operate on native spans. Four keyboard projections retain the original source indices, including overflow keys. The status bar distinguishes the editor's document from the running snapshot and displays recent output from the owned process.
+
+The workspace checks cover preset coverage and source ordering, nested and variable-backed layer references, chord exclusions, direct-save conflicts, the definition libraries, and WPF runtime state transitions. The installed Windows TTY parser accepted the edited four-key profile containing `ro`, `nubs`, and `f1`, with exit 0. The default and narrow window arrangements and the dark action picker were rendered for visual review.
+
+## Advanced configuration checkpoint
+
+**Advanced configuration and per-user login.** The existing WPF editor now has shared keyboard, modifier, layer and action selectors, with visual editors for aliases, combos, dual-role keys, tap-dance, macros, conditional rules, one-shot and Caps Word. Restart with edits validates the new snapshot before stopping the owned session. The portable startup project under `src/KanataGui/Startup` shares profile validation with the Windows editor and supplies the Linux and macOS command-line workflow. See the [user guide](README.md) for entry points and build commands.
+
+The .NET 10 single-worker Release build succeeded with zero warnings or errors. The console harness checked localized edits, visual picker hydration and interaction, macro grouping and reordering, positive timeouts, preservation of comments and CRLF, and startup installation, update, inspection and removal in temporary directories. Kanata 1.12.0 accepted the advanced document with a destination-relative include (exit 0, `config file is valid`). The invalid action and missing include checks returned exit 1 with `Unknown key/action: not-a-kanata-action` and `Referenced unknown alias copy`. A rejected restart preserved the running session.
+
+The Windows shortcut was written and read through Windows Script Host. XDG and LaunchAgent generation and readback ran on the Windows host. An actual graphical login on each OS and physical remapping remain manual acceptance checks. The historical limitations on layouts defined entirely in includes, templates or `deflayermap` still apply. Source and tests are in the working tree on unborn `main`. The host exposes `.git` as read-only.
+
+## Previous checkpoint
+
+**The editor supports layer creation and managed runs.** The WPF editor opens an identity keymap or a native UTF-8 profile, adds named layers with the + button, and applies bindings with Enter. New profiles default to `kanata.kbd`. Run validates a snapshot of the current edits and launches the selected TTY executable with that snapshot. Stop and window close end the owned session. The workflow and runnable commands are in the [user guide](README.md).
+
+The resume session inspected the original ten untracked files, the empty index and history, and reproduced the scaffold build failure before adding source. The host grants read-only access to `.git` and has no write approval available. The scaffold and milestone are both in the working tree on unborn `main`. At the next writable checkout, review and stage the named project files and guides as a working baseline. The scaffold-only Git recipe below is historical.
+
+| Verification on this checkout | Result |
+| --- | --- |
+| Original scaffold | Core built with SDK 10.0.204. The WPF build failed with CS5001. The installed parser accepted a destination-relative include (exit 0) and rejected an empty layer (exit 1). |
+| Release build and WPF startup | The single-worker release build completed with zero warnings and errors. The built executable opened an untitled profile and exited with code 0 on window close. |
+| Native editing and WPF controls | The harness changed independent layer bindings, preserved CRLF, a BOM, comments and quoted expressions, and exercised the key button, binding dialog, Apply, and dirty-state reset in a real window. |
+| Successful export and reopen | Kanata 1.12.0 reported `config file is valid` and exit 0 for the identity template, the edited profile with a sibling include, and the reopened destination under a Unicode directory with spaces. |
+| Rejected exports | The TTY parser returned 1 with `Unknown key/action: not-a-kanata-action`. Removing the include produced exit 1 and `Referenced unknown alias copy`. The harness checked that the old destination was byte-identical and the temporary candidates were removed. |
+| Layer creation and Run | The installed parser accepted an added transparent layer with an edited key and a base-layer activation binding. Run rejected a semantically invalid action. The process checks verified the snapshot content, arguments, working directory, stop, natural exit diagnostics, cleanup, and preservation of the saved file. The installed winIOv2 TTY executable also started and stopped through the launcher with an F24 identity profile. |
+
+**Remaining milestones.** Direct save, source editing for layouts outside the visual model, and per-user logon integration remain open. The release matrix below also calls for observing physical remapping in a controlled session.
+
+## Original brief and latest request
+
+| User requirement | Completion criterion |
+| --- | --- |
+| Develop a graphical interface for Kanata inspired by Vial GUI. | A user can visually select a layer and a key and assign a real Kanata action. |
+| Deliver a fully functional application without placeholders. | Every exposed control performs its operation, handles failure, and reflects the actual state. |
+| Develop in English with complete, detailed documentation, including README and AGENTS. | Implementation, UI strings, instructions, and Git messages are in English. The release README covers setup, editing, export, launch, logon, verification, and recovery. |
+| Initialize Git before development and make commits during development. | Initialization happened first. The next session needs to commit the existing scaffold and subsequent working milestones. |
+| Offer profile export. | A user-chosen destination receives a usable native Kanata profile that can be reopened and checked by the engine. |
+| Launch Kanata pointing to the created profile. | The selected executable receives the correct `--cfg` path, including when paths contain spaces. |
+| Offer to run the Kanata command at logon. | The user can explicitly enable it for their account, inspect which profile will run, and disable it. |
+| Prepare this handoff, refresh README and AGENTS, and preserve the existing work. | This checkpoint documents implementation status and the work needed to finish the original product. |
+
+## Decisions already made
+
+- **Platform and stack.** The initial implementation targets Windows with WPF and .NET 10. This was an implementation choice based on the development machine and the Windows logon requirement. The user did not specify a toolkit or require other platforms. Keep the core library portable.
+- **Product identity.** The repository is `kanata-gui`, the product name in the project file is **Kanata Studio**, and the executable assembly name is `KanataGui`.
+- **Document format.** Use native `.kbd` as the editable and exported format. Preserve comments, unknown forms, and formatting outside the edited region. The design calls for selecting keys and layers visually. The Kanata executable owns final semantic validation.
+- **Engine integration.** Keep Kanata external. Pass the executable and arguments separately and set the working directory to the profile’s directory. Validate before launch and before configuring logon. Stop only processes owned by the editor session.
+- **Engineering conventions.** Prefer framework APIs. Shared project settings enable nullable reference types, implicit usings, and warnings as errors. Use focused English commits. Exercise runtime integration using temporary files and a substitute Startup directory.
+
+## Repository and architecture at the original handoff
+
+| File or directory | Present at handoff | Intended responsibility |
+| --- | --- | --- |
+| `KanataGui.slnx`, `Directory.Build.props` | Solution includes all three projects and their shared build settings. | Solution entry point and compiler policy |
+| `src/KanataGui.Core/` | A single `.csproj` targeting `net10.0`; builds an empty library. | Parse source and layer forms, describe keyboard geometry, and apply localized edits |
+| `src/KanataGui/` | A WPF `WinExe` project targeting `net10.0-windows`; references Core. | Application entry point, views, file dialogs, settings, Kanata lifecycle, and logon integration |
+| `tests/KanataGui.Checks/` | A Windows console project with WPF support; references the app. No test code. | Automated acceptance and regression checks with a nonzero exit on failure |
+| `.gitignore`, `.gitattributes` | Build outputs and common IDE files ignored; text normalization configured. | Keep build artifacts out of the repository |
+| `README.md`, `AGENTS.md`, `HANDOFF.md` | English project overview, contributor instructions, and this checkpoint. | Keep release instructions aligned with implemented behavior |
+
+The intended dependency direction is checks → WPF app → Core. Keep Windows-specific code in the app project. No NuGet package references, application settings, profiles, generated UI, or installed Startup entries are part of the scaffold.
+
+## Historical scaffold Git state
+
+The original session ran `git init -b main` in an empty directory before writing files. At this handoff `main` has no commits, no staged entries, and no configured remotes. An earlier staging request was interrupted before it changed the index. There are no commit hashes to recover. Source and documentation are present as untracked files on disk.
+
+The original eight paths were `.gitattributes`, `.gitignore`, `AGENTS.md`, `Directory.Build.props`, `KanataGui.slnx`, and the three project files in the table above. This handoff adds `README.md` and `HANDOFF.md` and updates `AGENTS.md`. Local verification may leave ignored `bin/` and `obj/` directories.
+
+At resume, inspect and commit the files already on disk. If HEAD already exists, inspect its history before applying this baseline recipe.
+
+```powershell
+git status --short --branch --untracked-files=all
+git log --all --oneline --decorate
+git diff --cached --stat
+git add -- .gitattributes .gitignore Directory.Build.props KanataGui.slnx AGENTS.md README.md HANDOFF.md src tests
+git diff --cached --check
+git diff --cached --stat
+git commit -m "Initialize Kanata Studio solution and development guides"
+```
+
+## Original scaffold validation
+
+| Check performed | Observed result |
+| --- | --- |
+| Environment inspection | .NET SDK 10.0.204, Windows Desktop runtime 10.0.8, and Kanata 1.12.0 available. The installed Windows package exposes versioned backend variants through executable names. |
+| Full solution build, single MSBuild worker | All three projects restored. Core compiled. The app failed with `CS5001: Program does not contain a static 'Main' method suitable for an entry point`. Final result was one error, zero warnings, exit 1. |
+| Real Kanata check of a temporary `.kbd` with spaces in its path | `(defsrc f24)` followed by `(deflayer base f24)` passed with exit 0. The engine warned about the omitted optional `defcfg`. |
+| Real Kanata check of the same source with an empty base layer | Failed with exit 1. Kanata reported that the layer had zero items and required one. |
+| GUI, export, process management, and logon | No implementation to exercise. No remapper was started, no sign-in setting was changed, and no product-level tests passed at this checkpoint. |
+
+The missing WPF entry point is the first reproducible build blocker. The checks project also lacks a program entry point. Its compilation was blocked by the app dependency. Runtime bugs cannot be assessed until the respective features exist. Validation with other Kanata versions, alternate backends, keyboard layouts, or an actual sign-in is outstanding.
+
+### Reproduce the baseline
+
+Run these commands from the repository root on Windows with the .NET 10 SDK.
+
+```powershell
+dotnet --version
+dotnet sln KanataGui.slnx list
+dotnet build KanataGui.slnx -m:1
+Get-Command kanata*.exe | Select-Object Name, Source
+```
+
+This machine had both TTY and GUI variants, including winIOv2 and wintercept. The following probe uses the TTY winIOv2 executable without command-execution support. It checks both outcomes without starting a remapping session. If the executable name differs, set `$engine` to the installed TTY build’s full path.
+
+```powershell
+$engine = (Get-Command kanata_windows_tty_winIOv2_x64.exe -ErrorAction Stop).Source
+$folder = Join-Path ([IO.Path]::GetTempPath()) ("Kanata handoff " + [guid]::NewGuid())
+$null = New-Item -ItemType Directory -Path $folder
+$profile = Join-Path $folder 'parser check.kbd'
+try {
+    [IO.File]::WriteAllLines($profile, @('(defsrc f24)', '(deflayer base f24)'))
+    & $engine --check --no-wait --cfg $profile
+    if ($LASTEXITCODE -ne 0) { throw 'The valid profile failed validation.' }
+
+    [IO.File]::WriteAllLines($profile, @('(defsrc f24)', '(deflayer base)'))
+    & $engine --check --no-wait --cfg $profile
+    if ($LASTEXITCODE -ne 1) { throw 'Expected exit code 1 for the invalid profile.' }
+} finally {
+    if (Test-Path -LiteralPath $profile) { Remove-Item -LiteralPath $profile }
+    [IO.Directory]::Delete($folder)
+}
+```
+
+## Original implementation sequence
+
+These are engineering recommendations for the next session. Template coverage, layout styling, and the specific Windows logon mechanism were not prescribed by the user.
+
+1. **Commit the baseline and build a usable slice.** Add the WPF application entry point and start the checks harness with real assertions. Implement a minimal identity-mapped profile, a graphical key selector, one action assignment, and export to a user-selected `.kbd`. Reopen the exported file and confirm the mapping with the installed Kanata parser. Commit this working path.
+2. **Complete document editing.** Model `defsrc` and ordered `deflayer` actions with source spans. Support nested actions, quoted text, and comments. Provide open, new, save, layer selection and creation, a key/action palette, and access to native expressions. A source editor can preserve advanced configurations that the visual model cannot represent. Keep user input intact on parse failures and prompt before discarding edits. Validate exports beside their destination when relative includes are involved.
+3. **Integrate the real engine.** Discover `kanata.exe` and the installed Windows TTY naming variants, and allow the user to browse to a specific executable. For a first working backend, use the verified winIOv2 variant. Surface stdout, stderr, exit status, and launch failures. After a successful check of the saved file, start a managed process with `--cfg` and its absolute path. Implement stop, natural exit, and repeat launch without spawning duplicates from the same editor session.
+4. **Implement opt-in sign-in startup.** A per-user Startup shortcut is a suitable first implementation. Point it to the engine with the saved profile as an argument and the profile directory as its working directory. Save the exact target the user chose, expose its status, and handle enable, update, and remove. Test the actual shortcut representation in a temporary folder before any interactive sign-in test.
+5. **Finish and document the user workflow.** Verify the integrated editor in a real window. Run the acceptance matrix below, fix failures, add accurate build/run or publish instructions, and document logon removal and troubleshooting. Commit each verified milestone and update this snapshot or supersede it with the current handoff.
+
+## Release acceptance matrix
+
+| Scenario | Evidence to collect |
+| --- | --- |
+| Visual editing | Select a physical key and change it on two different layers. Switch back and verify each binding. Exercise an ordinary key and a nested action such as tap-hold. |
+| Native round trip | Open a profile with comments, aliases, and an unrelated advanced form. Edit one mapping. Verify unrelated content survives save, export, and reopen. |
+| File handling | Exercise Unicode and spaces in paths, declined overwrites, cancelled dialogs, unsaved changes, and a failed write. A failed export must preserve the previous destination file. |
+| Engine validation | Test valid and invalid mappings and a relative include. Capture real diagnostics. A failed check must prevent launch and logon registration. |
+| Manual launch and stop | Verify the selected executable, arguments, working directory, and observed remapping in a controlled session. Exercise missing executable, early exit, repeat start, and stop with another unrelated process present. |
+| Sign-in | In a temporary Startup location, create, read back, update, and remove the entry while preserving unrelated entries. In a disposable Windows account, enable it and sign in again to verify the intended profile actually runs. |
+| Release build | Run `dotnet build KanataGui.slnx -c Release`, run the console checks explicitly, and launch the resulting application. Follow the final README on a clean checkout. |
+
+## Primary references
+
+- Use the official reference for valid action syntax, source-to-layer ordering, and transparent keys. [Kanata configuration guide](https://jtroo.github.io/config.html)
+- Compare behavior against the installed engine’s `--help`, `--version`, and `--check` output. The upstream repository also provides examples and release binaries. [Kanata repository](https://github.com/jtroo/kanata)
+- Use the top-keyboard selection and lower action palette as the visual interaction reference. [Vial first-use guide](https://get.vial.today/manual/first-use.html)

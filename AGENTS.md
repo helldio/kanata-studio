@@ -1,0 +1,28 @@
+# Contributing to Kanata Studio
+
+Build the solution with the .NET 10 SDK on Windows. Keep code, interface copy, documentation, and Git history in English. Use the native Kanata configuration as the document format. Preserve user-authored sections, comments, and spacing outside an explicit edit.
+
+For a resumed session, read `HANDOFF.md` for the verified baseline, original requirements, and acceptance checks. Compare its snapshot with the current working tree before choosing the next incomplete milestone. Use `README.md` for the public build and validation commands.
+
+## Project boundaries
+
+- Keep document parsing, keyboard geometry, and configuration edits in `src/KanataGui.Core`. This project must build without Windows APIs.
+- Put WPF views, process ownership, executable discovery, and per-user logon integration in `src/KanataGui`.
+- Keep repeatable checks in `tests/KanataGui.Checks`. Exercise the same document and runtime code used by the editor. Use a temporary directory for profiles and shortcuts.
+- Use framework APIs where practical. Introduce a dependency only when its benefit justifies distributing and maintaining it.
+
+## Development workflow
+
+1. Inspect `git status` before editing. Preserve work already present.
+2. Make a focused, independently reviewable change. Wire controls to their real operations and report failures in English.
+3. Build with `dotnet build KanataGui.slnx`. Run the checks described in the README. Exercise the installed Kanata parser for changes to generated configurations or command arguments.
+4. Update the user guide when workflows, shortcuts, configuration handling, or logon behavior changes.
+5. Inspect the staged diff and commit working milestones using imperative English subjects. Keep generated binaries, machine paths, personal profiles, and build intermediates out of Git.
+
+The project's Git repository already exists on `main`. On an unborn branch, use `git status --short --branch --untracked-files=all` and `git diff --cached` to inspect the initial files. Stage named project files, then create the baseline commit. If the host protects `.git`, use its normal approval mechanism for writes and retain all working files if approval is unavailable.
+
+## Integration constraints
+
+Pass the executable and its arguments separately. Launch directly with the profile directory as the working directory. Validate with Kanata before starting it or installing a logon entry. Only stop processes started by the current editor session. Keep the user's real Startup folder untouched during automated checks.
+
+Use the TTY build with `--check --no-wait --cfg <path>` for parser integration checks. Include a valid and an invalid document, a path with spaces, and a destination-relative include. Record the actual exit status and diagnostics. Run the console checks with `dotnet run --project tests/KanataGui.Checks` once the harness is implemented.
