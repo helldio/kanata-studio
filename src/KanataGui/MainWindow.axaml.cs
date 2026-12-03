@@ -15,6 +15,21 @@ namespace KanataGui;
 
 public partial class MainWindow : Window
 {
+    private sealed record LayoutOption(LayoutPreset Preset, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private static readonly LayoutOption[] LayoutOptions =
+    [
+        new(LayoutPreset.Ansi60, "ANSI 60%"),
+        new(LayoutPreset.Ansi75, "ANSI 75% / ThinkPad"),
+        new(LayoutPreset.Tenkeyless, "ANSI TKL (80%)"),
+        new(LayoutPreset.FullSize, "ANSI Full-size (100%)"),
+        new(LayoutPreset.Iso, "ABNT2 / ISO"),
+        new(LayoutPreset.Split, "Split / Ortho Grid")
+    ];
+
     private Keymap _document = Keymap.Create();
     private Keymap _saved;
     private string? _path;
@@ -46,7 +61,7 @@ public partial class MainWindow : Window
         _engine = engine ?? (OperatingSystem.IsWindows() ? LoginStartup.Companion(registered, gui: false) : registered)
             ?? _runtime.FindExecutable();
         AddHandler(KeyDownEvent, HandleShortcuts, RoutingStrategies.Tunnel);
-        Preset.ItemsSource = new[] { "ANSI 60%", "ABNT2 / ISO", "75% / TKL", "Split / Ortho Grid" };
+        Preset.ItemsSource = LayoutOptions;
         ShowDocument(_document, null);
         _logTimer.Tick += (_, _) => RefreshLog();
         Closed += (_, _) => _logTimer.Stop();
@@ -63,7 +78,7 @@ public partial class MainWindow : Window
         _selectedKey = null;
         Layers.ItemsSource = document.LayerNames;
         Layers.SelectedIndex = 0;
-        Preset.SelectedIndex = (int)PhysicalLayout.Infer(document.Keys);
+        SelectInferredPreset();
         DrawKeyboard();
         RefreshInspector();
         RefreshState();
@@ -112,26 +127,40 @@ public partial class MainWindow : Window
     }
     private void PresetChanged(object? sender, SelectionChangedEventArgs e) => DrawKeyboard();
 
+    private void SelectInferredPreset()
+    {
+        var inferred = PhysicalLayout.Infer(_document.Keys);
+        Preset.SelectedItem = LayoutOptions.Single(option => option.Preset == inferred);
+    }
+
     private void DrawKeyboard()
     {
         int layer = Layers.SelectedIndex;
         if (Keyboard == null) return;
         Keyboard.Children.Clear();
-        if (layer < 0 || layer >= _document.LayerNames.Count || Preset.SelectedIndex < 0) return;
+        Keyboard.RowDefinitions.Clear();
+        if (layer < 0 || layer >= _document.LayerNames.Count || Preset.SelectedItem is not LayoutOption layout) return;
         int savedLayer = _saved.Keys.SequenceEqual(_document.Keys)
             ? _saved.LayerNames.ToList().IndexOf(_document.LayerNames[layer]) : -1;
         const double unit = 62;
+        const double rowHeight = 64;
+        var rows = PhysicalLayout.Arrange(_document.Keys, layout.Preset);
+        BoardScroll.VerticalScrollBarVisibility = layout.Preset == LayoutPreset.Split || rows.Any(row => row.IsCustom)
+            ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         bool custom = false;
-        foreach (var group in PhysicalLayout.Arrange(_document.Keys, (LayoutPreset)Preset.SelectedIndex))
+        foreach (var group in rows)
         {
             if (group.IsCustom && !custom)
             {
-                Keyboard.Children.Add(new TextBlock { Text = "Custom keys", Foreground = Ink("Muted"),
-                    FontSize = 12, Margin = new Thickness(2,10,0,3) });
+                var label = new TextBlock { Text = "Custom keys", Foreground = Ink("Muted"),
+                    FontSize = 12, Margin = new Thickness(2,10,0,3) };
+                Grid.SetRow(label, Keyboard.RowDefinitions.Count);
+                Keyboard.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                Keyboard.Children.Add(label);
                 custom = true;
             }
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            double edge = 0;
+            int row = Keyboard.RowDefinitions.Count;
+            Keyboard.RowDefinitions.Add(new RowDefinition(rowHeight, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 int index = placement.Index;
@@ -159,8 +188,11 @@ public partial class MainWindow : Window
                 Grid.SetRow(action, 1);
                 grid.Children.Add(action);
                 var button = new Button { Classes = { "keycap" }, Content = grid,
-                    Width = placement.Width * unit - 4, Height = 60, Tag = index,
-                    Margin = new Thickness(2 + Math.Max(0, placement.Left - edge) * unit,2,2,2) };
+                    Width = placement.Width * unit - 4, Height = placement.RowSpan * rowHeight - 4, Tag = index,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Margin = new Thickness(2 + placement.Left * unit, 2, 2, 2) };
+                Grid.SetRow(button, row);
+                Grid.SetRowSpan(button, placement.RowSpan);
                 ToolTip.SetTip(button, $"{source} → {binding}");
                 if (modified || index == _selectedKey) button.BorderBrush = Ink(index == _selectedKey ? "Accent" : "Warning");
                 AutomationProperties.SetName(button, $"{source} → {binding}");
@@ -178,15 +210,12 @@ public partial class MainWindow : Window
                     RefreshInspector();
                 };
                 button.DoubleTapped += (_, _) => EditBinding(button, new RoutedEventArgs());
-                row.Children.Add(button);
-                edge = placement.Left + placement.Width;
+                Keyboard.Children.Add(button);
             }
-            Keyboard.Children.Add(row);
         }
     }
 
-    private Button? KeyButton(int index) => Keyboard.Children.OfType<StackPanel>()
-        .SelectMany(row => row.Children.OfType<Button>()).FirstOrDefault(button => Equals(button.Tag, index));
+    private Button? KeyButton(int index) => Keyboard.Children.OfType<Button>().FirstOrDefault(button => Equals(button.Tag, index));
 
     private void RefreshInspector()
     {
@@ -334,7 +363,7 @@ public partial class MainWindow : Window
         if (sourceChanged)
         {
             _selectedKey = null;
-            Preset.SelectedIndex = (int)PhysicalLayout.Infer(_document.Keys);
+            SelectInferredPreset();
         }
         Layers.ItemsSource = _document.LayerNames;
         int layerIndex = _document.LayerNames.ToList().IndexOf(selectedLayer ?? "");

@@ -64,7 +64,7 @@ internal static partial class Program
                 dialog.FindControl<TextBox>("ActionBox")!.Text = action;
                 Children<Button>(dialog).Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             });
-            SelectAndEdit(window, Children<Button>(window.FindControl<StackPanel>("Keyboard")!).Single());
+            SelectAndEdit(window, Children<Button>(window.FindControl<Grid>("Keyboard")!).Single());
         }
 
         void ChangeSetting(int expected, int choice)

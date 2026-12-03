@@ -24,7 +24,7 @@ For a release build, add `-c Release` to both commands.
 
 ### Keyboard view and layers
 
-**Physical layout** arranges the keys from the file's `defsrc`. Choose ANSI 60%, ABNT2 / ISO, 75% / TKL, or Split / Ortho Grid. Opening a profile selects a preset from its ISO, function, or navigation keys. The split view uses the authored rows with a gap between halves, or rows of twelve for a single-line source. Extra keys appear under **Custom keys**. Changing the view preserves the source order, layer bindings, and saved text. Use the scrollbars on a smaller window.
+**Physical layout** arranges the keys from the file's `defsrc`. Choose **ANSI 60%**, **ANSI 75% / ThinkPad**, **ANSI TKL (80%)**, **ANSI Full-size (100%)**, **ABNT2 / ISO**, or **Split / Ortho Grid**. Opening a profile selects Full-size when it has numpad keys, ABNT2 / ISO when it has ISO keys, or TKL when it has function or navigation keys. The split view uses the authored rows with a gap between halves, or rows of twelve for a single-line source. Extra keys appear under **Custom keys**. The canvas scales to the available space, with vertical scrolling for split and custom rows when needed. The main window has a minimum size of 580 × 660. Changing the view preserves the source order, layer bindings, and saved text.
 
 Each keycap shows the physical key above its assigned action. Hover for the full native expression. A blue border marks the selected key. Amber marks an edited binding. The markers **TH**, **TD**, **M**, **LYR**, and **OVR** identify tap-hold, tap-dance, macro, layer activation, and fork/switch actions, including references to locally defined aliases.
 
@@ -112,7 +112,7 @@ dotnet run --project tests/KanataGui.Checks
 
 Both commands run the console harness. To supply a parser outside `PATH`, use `dotnet run --project tests/KanataGui.Checks -- "/path/to/kanata"`. The Avalonia checks use a headless backend. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable. Any failed assertion exits nonzero.
 
-The solution test command also renders four Skia screenshots into `artifacts/screenshots/` for visual review. The screenshot tests check the keyboard and action palette, the selected-key inspector, Profile Settings, and the expanded process log. Run just these tests without an installed Kanata binary or a display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
+The solution test command also renders five Skia screenshots into `artifacts/screenshots/` for visual review. The screenshot tests check the keyboard and action palette, the selected-key inspector, Profile Settings, the expanded process log, and the 104-key full-size layout. Run just these tests without an installed Kanata binary or a display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
 
 ## Repository guide
 

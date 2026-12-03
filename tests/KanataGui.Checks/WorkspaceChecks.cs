@@ -13,6 +13,7 @@ internal static partial class Program
 {
     private static async Task CheckWorkspaceFiles(string engine)
     {
+        CheckPhysicalLayouts();
         await CheckAltGrFiles(engine);
         await CheckProfileSettingsFiles(engine);
         const string text = "\uFEFF;; keep (layer-toggle nav)\r\n(defcfg concurrent-tap-hold yes)\r\n" +
@@ -50,6 +51,8 @@ internal static partial class Program
         string folder = Directory.CreateTempSubdirectory("Studio layers ç ").FullName;
         try
         {
+            ExpectParser(await ProfileFiles.ExportAsync(FullSizeProfile(), Path.Combine(folder, "full-size layout.kbd"),
+                engine, false), 0, "full-size ANSI identity profile");
             string path = Path.Combine(folder, "saved layout.kbd");
             File.WriteAllText(path, doc.Text);
             ExpectParser(await ProfileFiles.SaveAsync(removed, path, engine, doc.Text), 0, "rename, redirect, duplicate and save a non-ANSI layout");
@@ -83,14 +86,14 @@ internal static partial class Program
         File.WriteAllText(path, doc.Text);
         window.ShowDocument(doc, path);
         var preset = window.FindControl<ComboBox>("Preset")!;
-        foreach (int index in Enumerable.Range(0, 4))
+        foreach (int index in Enumerable.Range(0, preset.ItemCount))
         {
             preset.SelectedIndex = index;
-            var caps = Children<Button>(window.FindControl<StackPanel>("Keyboard")!).ToArray();
+            var caps = Children<Button>(window.FindControl<Grid>("Keyboard")!).ToArray();
             Require(caps.Length == 2 && caps.Select(b => (int)b.Tag!).Order().SequenceEqual([0,1]), "Preset lost a physical key.");
         }
         Require(!window.Title!.Contains('*') && !window.FindControl<Button>("SaveButton")!.IsEnabled, "A view change dirtied the profile.");
-        var cap = Children<Button>(window.FindControl<StackPanel>("Keyboard")!).First(b => (int)b.Tag! == 1);
+        var cap = Children<Button>(window.FindControl<Grid>("Keyboard")!).First(b => (int)b.Tag! == 1);
         Dispatcher.UIThread.Post(() =>
         {
             var dialog = window.OwnedWindows.OfType<BindingDialog>().Single();
@@ -173,7 +176,7 @@ internal static partial class Program
             d.FindControl<ComboBox>("TemplateChoice")!.SelectedItem = "numbers";
         });
         layers.SelectedItem = "base";
-        var cap = Children<Button>(window.FindControl<StackPanel>("Keyboard")!).Single();
+        var cap = Children<Button>(window.FindControl<Grid>("Keyboard")!).Single();
         Require(!layers.Items.Contains("nav") && ToolTip.GetTip(cap) as string == "a → (layer-toggle numbers)",
             "Deleting the layer did not redirect the visible binding.");
     }

@@ -272,8 +272,8 @@ internal static partial class Program
         var window = new MainWindow(startup, engine, new WindowsKanataRuntime()) { ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         Require(window.Title!.StartsWith("kanata.kbd"), "New profile has the wrong default name.");
-        var keyboard = window.FindControl<StackPanel>("Keyboard")!;
-        Button FirstKey() => (Button)((StackPanel)keyboard.Children[0]).Children[0];
+        var keyboard = window.FindControl<Grid>("Keyboard")!;
+        Button FirstKey() => keyboard.Children.OfType<Button>().First();
         string original = Keymap.Create().Keys[0].Name;
         void Edit(string action, bool apply = true)
         {

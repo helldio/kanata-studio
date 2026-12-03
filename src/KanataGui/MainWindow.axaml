@@ -1,7 +1,7 @@
 <Window x:Class="KanataGui.MainWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Kanata Studio" Width="1240" Height="760" MinWidth="580" MinHeight="500"
+    Title="Kanata Studio" Width="1240" Height="760" MinWidth="580" MinHeight="660"
     Icon="avares://KanataGui/Assets/KanataStudio.png"
     Background="{StaticResource Surface}" Foreground="{StaticResource Ink}"
     WindowStartupLocation="CenterScreen" Closing="WindowClosing">
@@ -80,8 +80,10 @@
                 </WrapPanel>
             </Border>
             <Border Grid.Row="2" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
-                <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="12">
-                    <StackPanel x:Name="Keyboard" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Padding="12">
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Grid x:Name="Keyboard"/>
+                    </Viewbox>
                 </ScrollViewer>
             </Border>
             <Border Grid.Row="3" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"

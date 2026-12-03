@@ -51,21 +51,22 @@ internal sealed class KeyPicker : StackPanel
             return cap;
         }
 
-        var keyboard = new StackPanel();
+        var keyboard = new Grid();
         var keys = (physical ? document : Keymap.Create()).Keys;
         foreach (var group in PhysicalLayout.Arrange(keys, PhysicalLayout.Infer(keys)))
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            keyboard.Children.Add(row);
-            double edge = 0;
+            int row = keyboard.RowDefinitions.Count;
+            keyboard.RowDefinitions.Add(new RowDefinition(27, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 var cap = Cap(keys[placement.Index].Name);
                 cap.Width = 33 * placement.Width - 2;
-                cap.Margin = new Thickness(1 + 33 * (placement.Left - edge),1,1,1);
+                cap.HorizontalAlignment = HorizontalAlignment.Left;
+                cap.Margin = new Thickness(1 + 33 * placement.Left, 1, 1, 1);
+                Grid.SetRow(cap, row);
+                Grid.SetRowSpan(cap, placement.RowSpan);
                 caps.Add(cap);
-                row.Children.Add(cap);
-                edge = placement.Left + placement.Width;
+                keyboard.Children.Add(cap);
             }
         }
         Children.Add(new ScrollViewer { Content = keyboard, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,

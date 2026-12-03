@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -20,7 +21,7 @@ public sealed class MainWindowScreenshotTests
     {
         using var studio = new StudioWindow();
         var window = studio.Window;
-        var keyboard = Control<StackPanel>(window, "Keyboard");
+        var keyboard = Control<Grid>(window, "Keyboard");
         var board = Control<ScrollViewer>(window, "BoardScroll");
         var keys = keyboard.GetVisualDescendants().OfType<Button>().ToArray();
         Assert.Equal(Keymap.Create().Keys.Count, keys.Length);
@@ -49,7 +50,7 @@ public sealed class MainWindowScreenshotTests
         int capsLock = document.Keys.Select(key => key.Name).ToList().IndexOf("caps");
         using var studio = new StudioWindow(document.Assign(0, capsLock, action));
         var window = studio.Window;
-        var key = Control<StackPanel>(window, "Keyboard").GetVisualDescendants().OfType<Button>()
+        var key = Control<Grid>(window, "Keyboard").GetVisualDescendants().OfType<Button>()
             .Single(button => Equals(button.Tag, capsLock));
         Assert.Contains(key.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == "TH");
         PointerClick(window, key);
@@ -132,6 +133,60 @@ public sealed class MainWindowScreenshotTests
         }
     }
 
+    [AvaloniaFact]
+    public void FullSizeLayoutFitsAndKeepsAllKeysInteractive()
+    {
+        var document = ChecksProgram.FullSizeProfile();
+        using var studio = new StudioWindow(document, height: 760);
+        var window = studio.Window;
+        var preset = Control<ComboBox>(window, "Preset");
+        Assert.Equal("ANSI Full-size (100%)", preset.SelectedItem?.ToString());
+        Assert.Equal(new[] { "ANSI 60%", "ANSI 75% / ThinkPad", "ANSI TKL (80%)", "ANSI Full-size (100%)",
+            "ABNT2 / ISO", "Split / Ortho Grid" }, preset.Items.Select(item => item?.ToString()));
+
+        var keyboard = Control<Grid>(window, "Keyboard");
+        var keys = keyboard.Children.OfType<Button>().ToArray();
+        Assert.Equal(104, keys.Length);
+        Assert.Equal(Enumerable.Range(0, document.Keys.Count), keys.Select(key => Assert.IsType<int>(key.Tag)).Order());
+        Assert.DoesNotContain(keyboard.Children.OfType<TextBlock>(), label => label.Text == "Custom keys");
+        var numpadEnter = keys.Single(key => document.Keys[(int)key.Tag!].Name == "kprt");
+        var numpadPlus = keys.Single(key => document.Keys[(int)key.Tag!].Name == "kp+");
+        Assert.Equal(2, Grid.GetRowSpan(numpadEnter));
+        Assert.Equal(2, Grid.GetRowSpan(numpadPlus));
+        AssertKeyboardFits(window, keys);
+        ScreenshotHelper.Capture(window, "05-layout-fullsize.png");
+
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Equal(window.MinWidth, window.ClientSize.Width);
+        Assert.Equal(window.MinHeight, window.ClientSize.Height);
+        AssertKeyboardFits(window, keys);
+        PointerClick(window, numpadEnter);
+        Assert.Equal("base / kprt    →    kprt", Control<TextBlock>(window, "SelectedBinding").Text);
+    }
+
+    private static void AssertKeyboardFits(MainWindow window, Button[] keys)
+    {
+        var board = Control<ScrollViewer>(window, "BoardScroll");
+        var viewport = board.GetVisualDescendants().OfType<ScrollContentPresenter>()
+            .Single(presenter => ReferenceEquals(presenter.TemplatedParent, board));
+        Assert.True(board.Extent.Width <= board.Viewport.Width && board.Extent.Height <= board.Viewport.Height);
+        Assert.All(keys, key =>
+        {
+            Assert.True(key.IsEffectivelyVisible && key.IsEnabled && key.Bounds.Width > 0 && key.Bounds.Height > 0);
+            var start = key.TranslatePoint(default, viewport)!.Value;
+            var end = key.TranslatePoint(new Point(key.Bounds.Width, key.Bounds.Height), viewport)!.Value;
+            var viewportSize = viewport.Bounds.Size;
+            const double tolerance = 0.5;
+            Assert.True(start.X >= -tolerance && start.Y >= -tolerance
+                && end.X > start.X && end.Y > start.Y
+                && end.X <= viewportSize.Width + tolerance && end.Y <= viewportSize.Height + tolerance,
+                $"Key {ToolTip.GetTip(key)} exceeds the viewport at {start}–{end} in {viewportSize}.");
+        });
+    }
+
     private static T Control<T>(Window window, string name) where T : Control =>
         Assert.IsType<T>(window.FindControl<T>(name));
 
@@ -157,13 +212,13 @@ public sealed class MainWindowScreenshotTests
         private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("Studio screenshots ");
         public MainWindow Window { get; }
 
-        public StudioWindow(Keymap? document = null, bool saveProbeProfile = false)
+        public StudioWindow(Keymap? document = null, bool saveProbeProfile = false, double height = 980)
         {
             var platform = OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux;
             var startup = new LoginStartup(platform, _directory.FullName);
             Window = new MainWindow(startup, ChecksProgram.ProbeExecutable, new ChecksProgram.ProbeKanataRuntime())
             {
-                Height = 980 // Keep the keyboard in view when the process log is expanded.
+                Height = height
             };
             string? source = null;
             if (saveProbeProfile && document != null)

@@ -115,7 +115,7 @@ internal static partial class Program
         Require(window.OwnedWindows.Contains(dialog) && !window.Title!.Contains('*'), "Native edits escaped the settings draft.");
         Click(apply);
         Require(window.Title!.Contains('*') &&
-            Children<Button>(window.FindControl<StackPanel>("Keyboard")!).Count() == 3, "Applying source edits did not refresh the keyboard.");
+            Children<Button>(window.FindControl<Grid>("Keyboard")!).Count() == 3, "Applying source edits did not refresh the keyboard.");
         Click(window.FindControl<Button>("SaveButton")!);
         PumpUntil(() => !window.Title!.Contains('*'));
         var saved = ProfileFiles.Open(path);
