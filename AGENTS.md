@@ -21,8 +21,20 @@ For a resumed session, read `HANDOFF.md` for the verified baseline, original req
 
 The project's Git repository already exists on `main`. On an unborn branch, use `git status --short --branch --untracked-files=all` and `git diff --cached` to inspect the initial files. Stage named project files, then create the baseline commit. If the host protects `.git`, use its normal approval mechanism for writes and retain all working files if approval is unavailable.
 
+## Git Workflow
+
+- Commit local changes with clear Conventional Commits messages once builds and tests pass.
+- NEVER run `git push` or modify remote branches.
+
 ## Integration constraints
 
 Pass the executable and its arguments separately. Launch directly with the profile directory as the working directory. Validate with Kanata before starting it or installing a logon entry. Only stop processes started by the current editor session. Keep the user's real Startup folder untouched during automated checks.
 
 Use the TTY build with `--check --no-wait --cfg <path>` for parser integration checks. Include a valid and an invalid document, a path with spaces, and a destination-relative include. Record the actual exit status and diagnostics. Run the console checks with `dotnet run --project tests/KanataGui.Checks` once the harness is implemented.
+
+## Visual Verification Rule
+
+After modifying any UI layout, styles, icons, or canvas rendering in `KanataGui`:
+
+1. Run `dotnet test` to regenerate the headless PNG screenshots.
+2. Inspect the generated PNG screenshots directly (using image viewing/inspection) to verify visual alignment, readable labels, crisp icons, and zero overlapping or clipped elements before finishing the task.
