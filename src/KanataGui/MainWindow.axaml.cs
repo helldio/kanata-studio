@@ -483,6 +483,9 @@ public partial class MainWindow : Window
         menu.Open(SettingsButton);
     }
 
+    private async void ShowAbout(object? sender, RoutedEventArgs e) =>
+        await new AboutDialog().ShowDialog(this);
+
     private async void EditProfileSettings(object? sender, RoutedEventArgs e)
     {
         var dialog = new ProfileSettingsDialog(_document, _engine, _path, _runtime);

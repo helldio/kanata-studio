@@ -26,6 +26,12 @@ The project's Git repository already exists on `main`. On an unborn branch, use 
 - Commit local changes with clear Conventional Commits messages once builds and tests pass.
 - NEVER run `git push` or modify remote branches.
 
+## Versioning
+
+The build derives the project version from committed changes after the `0.1.0` baseline. Use `feat:` for a new feature to increment the minor version, and `fix:` for a bug fix to increment the patch version. Use `!` after the type or scope, or a `BREAKING CHANGE:` footer, to increment the major version. Higher increments reset the lower components. Scopes are optional. Documentation, tests, and other commit types leave the version unchanged unless marked as breaking.
+
+Versioning reads the first-parent Git history, so use fast-forward integration or a Conventional Commit subject on the squash or merge commit. Rebuild after committing to see the new version in **Settings → About Kanata Studio…**. Use a full Git checkout for automatic versioning. A source archive builds as `0.1.0-source`. Pass `-p:Version=<version>` to `dotnet build` or `dotnet publish` to set the version explicitly.
+
 ## Integration constraints
 
 Pass the executable and its arguments separately. Launch directly with the profile directory as the working directory. Validate with Kanata before starting it or installing a logon entry. Only stop processes started by the current editor session. Keep the user's real Startup folder untouched during automated checks.

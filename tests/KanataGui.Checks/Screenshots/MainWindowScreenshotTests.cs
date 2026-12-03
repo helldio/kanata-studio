@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using KanataGui.Core;
+using System.Reflection;
 using System.Text;
 using Xunit;
 using ChecksProgram = KanataGui.Checks.Program;
@@ -57,6 +58,37 @@ public sealed class MainWindowScreenshotTests
             Assert.Equal(14, icon.Height);
         });
         ScreenshotHelper.Capture(window, "01-main-window.png");
+    }
+
+    [AvaloniaFact]
+    public void AboutShowsBuildVersionAndCreator()
+    {
+        using var studio = new StudioWindow();
+        var window = studio.Window;
+        var settings = Control<Button>(window, "SettingsButton");
+        PointerClick(window, settings);
+        var menu = Assert.IsType<ContextMenu>(settings.ContextMenu);
+        Assert.True(menu.IsOpen);
+        var item = Assert.Single(menu.Items.OfType<MenuItem>(), entry => Equals(entry.Header, "About Kanata Studio…"));
+        menu.Close();
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        var dialog = Assert.Single(window.OwnedWindows.OfType<AboutDialog>());
+        try
+        {
+            var labels = dialog.GetVisualDescendants().OfType<TextBlock>();
+            var assemblyVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!;
+            Assert.Contains(labels, label => label.Text == $"Version {assemblyVersion.InformationalVersion.Split('+')[0]}");
+            Assert.Contains(labels, label => label.Text == "Created by helldio");
+            ScreenshotHelper.Capture(dialog, "36-about.png");
+            var close = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Close"));
+            PointerClick(dialog, close);
+            Assert.False(dialog.IsVisible);
+        }
+        finally
+        {
+            if (dialog.IsVisible) dialog.Close();
+        }
     }
 
     [AvaloniaFact]

@@ -1,0 +1,93 @@
+<Project>
+  <UsingTask TaskName="ReadKanataGitVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <RepositoryDirectory ParameterType="System.String" Required="true" />
+      <BaselineVersion ParameterType="System.String" Required="true" />
+      <ResolvedVersion ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Diagnostics" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        const string baselineCommit = "ddf75b26209b101a4d832c06c968f5b7a9bb87d1";
+        var start = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = RepositoryDirectory,
+            Arguments = "log --first-parent --no-show-signature -z --format=%H%x00%s%x00%b HEAD --",
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            CreateNoWindow = true
+        };
+        try
+        {
+            using (var git = Process.Start(start))
+            {
+                var error = git.StandardError.ReadToEndAsync();
+                string[] fields = git.StandardOutput.ReadToEnd().Split('\0');
+                git.WaitForExit();
+                if (git.ExitCode != 0)
+                {
+                    Log.LogError("Git version calculation failed: {0}", error.GetAwaiter().GetResult().Trim());
+                    return false;
+                }
+
+                int baselineIndex = 0;
+                while (baselineIndex + 2 < fields.Length && fields[baselineIndex] != baselineCommit)
+                    baselineIndex += 3;
+                if (baselineIndex + 2 >= fields.Length)
+                {
+                    Log.LogError("Git history does not contain the Kanata Studio {0} baseline on the first-parent chain. Fetch the full history or set Version explicitly.", BaselineVersion);
+                    return false;
+                }
+
+                var baseline = Version.Parse(BaselineVersion);
+                int major = baseline.Major, minor = baseline.Minor, patch = baseline.Build;
+                for (int index = baselineIndex - 3; index >= 0; index -= 3)
+                {
+                    string subject = fields[index + 1];
+                    string body = fields[index + 2];
+                    if (Regex.IsMatch(subject, @"^[a-z]+(?:\([^)]+\))?!: ") ||
+                        Regex.IsMatch(body, @"^BREAKING[ -]CHANGE: \S", RegexOptions.Multiline))
+                    {
+                        major++;
+                        minor = patch = 0;
+                    }
+                    else if (Regex.IsMatch(subject, @"^feat(?:\([^)]+\))?: "))
+                    {
+                        minor++;
+                        patch = 0;
+                    }
+                    else if (Regex.IsMatch(subject, @"^fix(?:\([^)]+\))?: "))
+                    {
+                        patch++;
+                    }
+                }
+                ResolvedVersion = new Version(major, minor, patch).ToString();
+            }
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            Log.LogError("Could not run Git to calculate the build version. Install Git or set Version explicitly. {0}", error.Message);
+            return false;
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <PropertyGroup>
+    <GetPackageVersionDependsOn>ResolveKanataVersion;$(GetPackageVersionDependsOn)</GetPackageVersionDependsOn>
+  </PropertyGroup>
+
+  <Target Name="ResolveKanataVersion" BeforeTargets="GetAssemblyVersion;GenerateNuspec"
+          Condition="'$(Version)' == '$(_KanataBaselineVersion)-source' and Exists('$(MSBuildThisFileDirectory).git')">
+    <ReadKanataGitVersion RepositoryDirectory="$(MSBuildThisFileDirectory)" BaselineVersion="$(_KanataBaselineVersion)">
+      <Output TaskParameter="ResolvedVersion" PropertyName="Version" />
+    </ReadKanataGitVersion>
+    <PropertyGroup>
+      <PackageVersion Condition="'$(PackageVersion)' == '$(_KanataBaselineVersion)-source'">$(Version)</PackageVersion>
+    </PropertyGroup>
+  </Target>
+</Project>

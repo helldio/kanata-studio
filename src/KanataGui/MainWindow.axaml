@@ -29,6 +29,8 @@
                                 <MenuItem Header="Profile Settings…" Click="EditProfileSettings"/>
                                 <MenuItem Header="Select Kanata binary…" Click="SelectEngine"/>
                                 <MenuItem Header="Startup / Run on Login…" Click="EditStartup"/>
+                                <Separator/>
+                                <MenuItem Header="About Kanata Studio…" Click="ShowAbout"/>
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>

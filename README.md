@@ -15,6 +15,8 @@ dotnet run --no-build --project src/KanataGui
 
 For a release build, add `-c Release` to both commands.
 
+Open **Settings → About Kanata Studio…** to see the version of the running build. Builds from a full Git checkout derive the version from Conventional Commits. [Versioning rules](AGENTS.md#versioning)
+
 ## Edit a keymap
 
 1. Start with the 85-key ANSI 75% / ThinkPad identity-mapped keyboard or use **Open…** to select a UTF-8 `.kbd` profile. **New** restores this identity template as an untitled `kanata.kbd`.

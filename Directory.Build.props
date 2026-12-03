@@ -3,5 +3,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <_KanataBaselineVersion>0.1.0</_KanataBaselineVersion>
+    <Version Condition="'$(Version)' == ''">$(_KanataBaselineVersion)-source</Version>
   </PropertyGroup>
 </Project>
