@@ -194,6 +194,114 @@ public sealed class MainWindowScreenshotTests
         Assert.Equal("base / kprt    →    kprt", Control<TextBlock>(window, "SelectedBinding").Text);
     }
 
+    [AvaloniaFact]
+    public void RemainingPhysicalLayouts()
+    {
+        using var studio = new StudioWindow(height: 760);
+        var preset = Control<ComboBox>(studio.Window, "Preset");
+        foreach (var (index, name) in new[] { (2, "06-layout-tkl.png"), (4, "07-layout-iso.png"), (5, "08-layout-split.png") })
+        {
+            preset.SelectedIndex = index;
+            Dispatcher.UIThread.RunJobs();
+            studio.Window.UpdateLayout();
+            Assert.NotEmpty(Control<Grid>(studio.Window, "Keyboard").Children.OfType<Button>());
+            ScreenshotHelper.Capture(studio.Window, name);
+        }
+    }
+
+    [AvaloniaFact]
+    public void LayerAndProfileDialogs()
+    {
+        using var studio = new StudioWindow();
+        var document = Keymap.Create().AddLayer("navigation");
+        var dialogs = new (Window Window, string File)[]
+        {
+            (new BindingDialog(document, 0, 0), "09-binding-dialog.png"),
+            (new AddLayerDialog(document, 0, LayerOperation.Add), "10-layer-add.png"),
+            (new AddLayerDialog(document, 0, LayerOperation.Duplicate), "11-layer-duplicate.png"),
+            (new AddLayerDialog(document, 1, LayerOperation.Rename), "12-layer-rename.png"),
+            (new AddLayerDialog(document, 1, LayerOperation.Delete), "13-layer-delete.png"),
+            (new NativeProfileDialog(document), "14-native-profile.png"),
+            (new LoginDialog(new LoginStartup(OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux,
+                studio.DirectoryPath), null, null), "15-login-settings.png"),
+            (new AliasEditor(document, null), "16-alias-editor.png"),
+            (new ChordEditor(document, null), "17-combo-editor.png")
+        };
+        foreach (var (dialog, file) in dialogs)
+        {
+            try
+            {
+                dialog.Show(studio.Window);
+                ScreenshotHelper.Capture(dialog, file);
+            }
+            finally { dialog.Close(); }
+        }
+    }
+
+    [AvaloniaFact]
+    public void DefinitionLibrariesAndActionModes()
+    {
+        using var studio = new StudioWindow();
+        var document = Keymap.Create().AddLayer("navigation").AddAlias("copy", "C-c")
+            .AddAlias("dance", "(tap-dance 200 (a b))").AddAlias("macro", "(macro a b)")
+            .AddAlias("shifted", "(fork a b (lsft))");
+        foreach (var group in Enum.GetValues<DefinitionGroup>())
+        {
+            var dialog = new ProfileEditors(document, group);
+            try
+            {
+                dialog.Show(studio.Window);
+                ScreenshotHelper.Capture(dialog, $"18-library-{group.ToString().ToLowerInvariant()}.png");
+            }
+            finally { dialog.Close(); }
+        }
+        var editor = new ActionEditor(document, "a");
+        try
+        {
+            editor.Show(studio.Window);
+            Dispatcher.UIThread.RunJobs();
+            var tabs = editor.GetVisualDescendants().OfType<RadioButton>()
+                .Where(tab => tab.Content is string name && new[] { "Key / shortcut", "Layer", "Alias", "Unicode", "Special", "Tap-hold", "Tap-dance", "Macro", "Fork", "Switch" }.Contains(name)).ToArray();
+            Assert.Equal(10, tabs.Length);
+            foreach (var tab in tabs)
+            {
+                tab.IsChecked = true;
+                Dispatcher.UIThread.RunJobs();
+                ScreenshotHelper.Capture(editor, $"19-action-{tab.Content!.ToString()!.ToLowerInvariant().Replace(" / ", "-")}.png");
+            }
+        }
+        finally { editor.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void NestedMacroAndSwitchEditors()
+    {
+        using var studio = new StudioWindow();
+        var editor = new ActionEditor(Keymap.Create(), "a");
+        try
+        {
+            editor.Show(studio.Window);
+            Dispatcher.UIThread.RunJobs();
+            foreach (var (mode, caption, file) in new[]
+            {
+                ("Macro", "Add delay…", "20-macro-delay.png"),
+                ("Macro", "Add Unicode text…", "21-macro-text.png"),
+                ("Switch", "Add rule…", "22-switch-rule.png")
+            })
+            {
+                editor.GetVisualDescendants().OfType<RadioButton>().Single(tab => Equals(tab.Content, mode)).IsChecked = true;
+                Dispatcher.UIThread.RunJobs();
+                editor.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, caption))
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                var nested = Assert.Single(editor.OwnedWindows);
+                try { ScreenshotHelper.Capture(nested, file); }
+                finally { nested.Close(); }
+            }
+        }
+        finally { editor.Close(); }
+    }
+
     private static void AssertKeyboardFits(MainWindow window, Button[] keys)
     {
         var board = Control<ScrollViewer>(window, "BoardScroll");
@@ -238,6 +346,7 @@ public sealed class MainWindowScreenshotTests
     {
         private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("Studio screenshots ");
         public MainWindow Window { get; }
+        public string DirectoryPath => _directory.FullName;
 
         public StudioWindow(Keymap? document = null, bool saveProbeProfile = false, double height = 980)
         {
