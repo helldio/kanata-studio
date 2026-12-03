@@ -208,3 +208,9 @@ The Avalonia window owns the active immutable `Keymap`, selected layer, saved-te
 | `tests/KanataGui.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
 
 The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](HANDOFF.md)
+
+## License
+
+Copyright © 2026 Tesla XP.
+
+Kanata Studio is licensed under the GNU General Public License, version 3 or any later version published by the Free Software Foundation (`GPL-3.0-or-later`). [Full license text](LICENSE)
