@@ -26,6 +26,7 @@ public partial class BindingDialog : StudioDialog
         Original.Tag = name;
         ActionBox.Text = document.Binding(layer, key);
         _initialInput = ActionBox.Text ?? "";
+        ActionBox.TextChanged += (_, _) => ValidateAction();
         ActionBox.AddHandler(KeyDownEvent, ActionKeyDown, RoutingStrategies.Tunnel);
         Loaded += (_, _) => Choose.Focus();
     }
@@ -53,12 +54,16 @@ public partial class BindingDialog : StudioDialog
 
     private void Apply(object? sender, RoutedEventArgs e)
     {
-        try
-        {
-            if (ActionBox.Text != _initialInput)
-                Document = Document.Assign(_layer, _key, ActionBox.Text ?? "");
-            Close(true);
-        }
+        if (!ValidateAction()) return;
+        if (ActionBox.Text != _initialInput)
+            Document = Document.Assign(_layer, _key, ActionBox.Text ?? "");
+        Close(true);
+    }
+
+    private bool ValidateAction()
+    {
+        try { NativeAction.Single(ActionBox.Text ?? ""); Error.Text = ""; }
         catch (FormatException ex) { Error.Text = ex.Message; }
+        return ApplyButton.IsEnabled = string.IsNullOrEmpty(Error.Text);
     }
 }

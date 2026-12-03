@@ -196,7 +196,7 @@ public partial class MainWindow : Window
                     Margin = new Thickness(2 + placement.Left * unit, 2, 2, 2) };
                 if (placement.IsIsoEnter)
                 {
-                    // The lower quarter-unit cutout leaves room for the ISO backslash key.
+                    // The lower quarter-unit cutout gives the ISO Enter its stepped shape.
                     double w = placement.Width * unit - 4;
                     double h = placement.RowSpan * rowHeight - 4;
                     double notch = unit * 0.25;

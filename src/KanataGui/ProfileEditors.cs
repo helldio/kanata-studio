@@ -40,6 +40,7 @@ internal sealed class ChordEditor : EditorDialog
 
     public ChordEditor(Keymap document, int? index) : base(index == null ? "Create combo" : "Edit combo", document)
     {
+        Height = 740;
         var initial = index is int i ? document.Chords[i] : new Chord([], "esc", "40", "first-release", []);
         Label(Body, "Chord keys");
         var keys = new KeyPicker(document, initial.Keys, true, Refresh, physical: true);

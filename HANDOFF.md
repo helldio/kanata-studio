@@ -1,5 +1,11 @@
 # Kanata Studio development handoff
 
+## Automated verification checkpoint
+
+Run `dotnet test KanataGui.slnx` for the console harness, 120 seeded profile round trips, a negative parser case, and 34 Avalonia headless cases. The profile matrix uses each of the six presets with multiple layers, advanced actions, native overrides, global chords, settings, comments, and a relative include. Kanata 1.12.0 on Windows accepted all 120 profiles with exit 0. It returned exit 1 for an unknown action and a missing include. The failed direct save preserved the saved bytes. Set `KANATA_TEST_EXECUTABLE` when the TTY binary is outside `PATH`.
+
+The headless runs cover dialog commits, cancellation, invalid drafts, native previews, and minimum-size keyboard layouts. They produced 47 PNGs in `artifacts/screenshots/`. The layout checks found overlapping ISO key hit areas, unreachable custom key rows, and partially visible picker controls. The corrected toolbar wraps within the space left by the profile header. Hardware remapping, OS file picker surfaces, and an actual graphical sign-in remain outside headless verification.
+
 ## Profile settings checkpoint
 
 The Profile Settings modal lists the canonical Kanata 1.12.0 defcfg options by category. Search matches both readable labels and native names. Controls keep explicit values distinct from engine defaults. The native source editor uses the same draft as the settings controls, and nested edits take effect in the main editor only after Apply. Existing settings, including unknown directives, can be inspected and edited. Save and Run still use the installed parser.

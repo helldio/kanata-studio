@@ -17,7 +17,7 @@ public abstract class EditorDialog : StudioDialog
     public string Result { get; private set; } = "";
     private readonly TextBox _preview = new() { IsReadOnly = true, FontFamily = new FontFamily("monospace"),
         TextWrapping = TextWrapping.Wrap, MaxHeight = 130 };
-    private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _error = new() { Name = "DraftError", TextWrapping = TextWrapping.Wrap };
     private readonly Button _apply = new() { Content = "_Apply", IsDefault = true };
     private Func<string>? _generate;
 

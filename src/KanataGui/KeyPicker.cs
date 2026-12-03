@@ -9,6 +9,7 @@ namespace KanataGui;
 
 internal sealed class KeyPicker : StackPanel
 {
+    private const double KeyRowHeight = 27;
     private static readonly Dictionary<string, string[]> Categories = new()
     {
         ["Alpha"] = "a b c d e f g h i j k l m n o p q r s t u v w x y z".Split(),
@@ -56,7 +57,7 @@ internal sealed class KeyPicker : StackPanel
         foreach (var group in PhysicalLayout.Arrange(keys, PhysicalLayout.Infer(keys)))
         {
             int row = keyboard.RowDefinitions.Count;
-            keyboard.RowDefinitions.Add(new RowDefinition(27, GridUnitType.Pixel));
+            keyboard.RowDefinitions.Add(new RowDefinition(KeyRowHeight, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 if (placement.Index < 0) continue;
@@ -81,7 +82,7 @@ internal sealed class KeyPicker : StackPanel
         bar.Children.Add(search);
         Children.Add(bar);
         var results = new WrapPanel();
-        Children.Add(new ScrollViewer { Content = results, MaxHeight = 95, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Children.Add(new ScrollViewer { Content = results, MaxHeight = 3 * KeyRowHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Children.Add(summary);
         void Filter()
         {

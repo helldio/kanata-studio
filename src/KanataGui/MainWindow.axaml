@@ -8,19 +8,16 @@
     <DockPanel Background="{StaticResource Surface}">
         <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,7">
             <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Width="190" Margin="12,0,0,0" VerticalAlignment="Center">
+            <StackPanel DockPanel.Dock="Right" MinWidth="130" MaxWidth="190" Margin="12,0,0,0" VerticalAlignment="Center">
                 <TextBlock x:Name="FileName" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="ProfileSummary" Classes="hint"/>
             </StackPanel>
-            <WrapPanel x:Name="Toolbar">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel x:Name="Toolbar" ClipToBounds="True">
                     <Button Click="NewProfile" Classes="ghost" ToolTip.Tip="New profile (Ctrl+N)" AutomationProperties.Name="New" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconNew}"/><TextBlock Text="New" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button Click="OpenProfile" Classes="ghost" ToolTip.Tip="Open profile (Ctrl+O)" AutomationProperties.Name="Open" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconOpen}"/><TextBlock Text="Open…" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button x:Name="SaveButton" Click="SaveProfile" Classes="ghost" ToolTip.Tip="Save profile (Ctrl+S)" AutomationProperties.Name="Save" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconSave}"/><TextBlock Text="Save" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button Click="ExportProfile" Classes="ghost" ToolTip.Tip="Export profile (Ctrl+Shift+S)" AutomationProperties.Name="Export" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconExport}"/><TextBlock Text="Export…" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button x:Name="SourceButton" Click="EditSource" Classes="ghost" AutomationProperties.Name="Source" ToolTip.Tip="Edit native profile source"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconSource}"/><TextBlock Text="Source" VerticalAlignment="Center"/></StackPanel></Button>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal">
                     <Border Classes="divider"/>
                     <Button x:Name="RunButton"  ToolTip.Tip="Run the current layout (F5)" Click="RunClicked" FontWeight="SemiBold"
                             Background="#26583E" BorderBrush="#43855C" Foreground="#D6F8DF"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconRun}"/><TextBlock Text="Run" VerticalAlignment="Center"/></StackPanel></Button>
@@ -35,7 +32,6 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
-                </StackPanel>
             </WrapPanel>
             </DockPanel>
         </Border>
@@ -90,8 +86,8 @@
                 </DockPanel>
             </Border>
             <Border Grid.Row="1" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
-                <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Padding="12">
-                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12">
                         <Grid x:Name="Keyboard"/>
                     </Viewbox>
                 </ScrollViewer>

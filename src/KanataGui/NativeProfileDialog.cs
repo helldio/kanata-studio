@@ -69,13 +69,27 @@ internal sealed class NativeProfileDialog : StudioDialog
         buttons.Children.Add(apply);
         bool checking = false;
         Closing += (_, e) => { if (checking) e.Cancel = true; };
-        source.TextChanged += (_, _) => diagnostics.Text = "";
+        Keymap? ParseDraft()
+        {
+            try { return Keymap.Parse(source.Text ?? ""); }
+            catch (FormatException ex)
+            {
+                diagnostics.Text = $"Visual editor: {ex.Message}";
+                return null;
+            }
+        }
+        source.TextChanged += (_, _) =>
+        {
+            diagnostics.Text = "";
+            apply.IsEnabled = !checking && ParseDraft() != null;
+        };
         async Task CheckAsync(bool commit)
         {
             if (executable == null) { diagnostics.Text = "Select a Kanata binary in Settings before validating."; return; }
             string text = source.Text ?? "";
             string folder = profilePath == null ? Path.GetTempPath() : Path.GetDirectoryName(Path.GetFullPath(profilePath))!;
             string candidate = Path.Combine(folder, $".kanata-source-{Guid.NewGuid():N}.kbd");
+            bool accepted = false;
             checking = true;
             source.IsEnabled = validate.IsEnabled = apply.IsEnabled = cancel.IsEnabled = false;
             try
@@ -84,12 +98,11 @@ internal sealed class NativeProfileDialog : StudioDialog
                 var result = await runtime.CheckAsync(executable, candidate);
                 diagnostics.Text = $"Kanata exit {result.ExitCode}\n{result.Diagnostics}";
                 if (result.ExitCode != 0) return;
-                try
-                {
-                    var parsed = Keymap.Parse(text);
-                    if (commit) { Document = parsed; checking = false; Close(true); }
-                }
-                catch (FormatException ex) { diagnostics.Text += $"\nVisual editor: {ex.Message}"; }
+                string parserDiagnostics = diagnostics.Text;
+                var parsed = ParseDraft();
+                accepted = parsed != null;
+                if (!accepted) diagnostics.Text = parserDiagnostics + "\n" + diagnostics.Text;
+                if (commit && parsed != null) { Document = parsed; checking = false; Close(true); }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             { diagnostics.Text = ex.Message; }
@@ -98,7 +111,8 @@ internal sealed class NativeProfileDialog : StudioDialog
                 try { if (File.Exists(candidate)) File.Delete(candidate); }
                 catch (IOException ex) { diagnostics.Text += $"\nCould not remove temporary profile: {ex.Message}"; }
                 checking = false;
-                source.IsEnabled = validate.IsEnabled = apply.IsEnabled = cancel.IsEnabled = true;
+                source.IsEnabled = validate.IsEnabled = cancel.IsEnabled = true;
+                apply.IsEnabled = accepted;
             }
         }
         validate.Click += async (_, _) => await CheckAsync(false);

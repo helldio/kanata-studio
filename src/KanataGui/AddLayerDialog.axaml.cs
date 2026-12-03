@@ -41,7 +41,8 @@ public partial class AddLayerDialog : StudioDialog
             Prompt.IsVisible = true;
             int references = document.ExternalLayerReferences(index);
             Prompt.Text = $"Delete layer {name} and its bindings?";
-            if (index == 0) Prompt.Text += $" {document.LayerNames[1]} will become the base layer.";
+            if (index == 0 && document.LayerNames.Count > 1)
+                Prompt.Text += $" {document.LayerNames[1]} will become the base layer.";
             if (references > 0)
             {
                 Prompt.Text += $" This profile contains {references} reference(s) to {name}.";
@@ -53,13 +54,28 @@ public partial class AddLayerDialog : StudioDialog
             ApplyButton.IsDefault = false;
         }
         else Loaded += (_, _) => { LayerName.Focus(); LayerName.SelectAll(); };
+        LayerName.TextChanged += (_, _) => BuildDraft();
+        TemplateChoice.SelectionChanged += (_, _) => BuildDraft();
+        BuildDraft();
     }
 
     private void Apply(object sender, RoutedEventArgs e)
     {
+        if (BuildDraft() is not { } draft) return;
+        Document = draft;
+        SelectedLayer = _operation switch
+        {
+            LayerOperation.Duplicate or LayerOperation.Add => Document.LayerNames.Count - 1,
+            _ => Math.Min(SelectedLayer, Document.LayerNames.Count - 1)
+        };
+        Close(true);
+    }
+
+    private Keymap? BuildDraft()
+    {
         try
         {
-            Document = _operation switch
+            var draft = _operation switch
             {
                 LayerOperation.Delete => Document.DeleteLayer(SelectedLayer, TemplateChoice.SelectedItem as string),
                 LayerOperation.Rename => Document.RenameLayer(SelectedLayer, LayerName.Text ?? ""),
@@ -67,13 +83,15 @@ public partial class AddLayerDialog : StudioDialog
                 _ when TemplateChoice.SelectedIndex > 0 => Document.DuplicateLayer(TemplateChoice.SelectedIndex - 1, LayerName.Text ?? ""),
                 _ => Document.AddLayer(LayerName.Text ?? "")
             };
-            SelectedLayer = _operation switch
-            {
-                LayerOperation.Duplicate or LayerOperation.Add => Document.LayerNames.Count - 1,
-                _ => Math.Min(SelectedLayer, Document.LayerNames.Count - 1)
-            };
-            Close(true);
+            Error.Text = "";
+            ApplyButton.IsEnabled = true;
+            return draft;
         }
-        catch (FormatException ex) { Error.Text = ex.Message; }
+        catch (FormatException ex)
+        {
+            Error.Text = ex.Message;
+            ApplyButton.IsEnabled = false;
+            return null;
+        }
     }
 }

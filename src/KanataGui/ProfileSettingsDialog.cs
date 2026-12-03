@@ -31,8 +31,9 @@ internal sealed class ProfileSettingsDialog : StudioDialog
     private readonly StackPanel _detail = new() { Spacing = 10 };
     private readonly TextBlock _error = new()
     {
-        Foreground = StudioTheme.Brush("Danger"), TextWrapping = TextWrapping.Wrap, IsVisible = false
+        Name = "SettingsError", Foreground = StudioTheme.Brush("Danger"), TextWrapping = TextWrapping.Wrap, IsVisible = false
     };
+    private readonly Button _apply = new() { Content = "_Apply", IsDefault = true, Classes = { "accent" } };
     public Keymap Document { get; private set; }
 
     private readonly string? _executable;
@@ -97,10 +98,9 @@ internal sealed class ProfileSettingsDialog : StudioDialog
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(buttons);
         buttons.Children.Add(new Button { Content = "Cancel", IsCancel = true });
-        var apply = new Button { Content = "_Apply", IsDefault = true, Classes = { "accent" } };
-        ToolTip.SetTip(apply, "Keep changes in the editor");
-        buttons.Children.Add(apply);
-        apply.Click += (_, _) =>
+        ToolTip.SetTip(_apply, "Keep changes in the editor");
+        buttons.Children.Add(_apply);
+        _apply.Click += (_, _) =>
         {
             if (!TryBuildDraft(out var draft)) return;
             Document = draft.Text == Document.Text ? Document : draft;
@@ -159,7 +159,8 @@ internal sealed class ProfileSettingsDialog : StudioDialog
     {
         if (value == _options.GetValueOrDefault(key)) _edits.Remove(key);
         else _edits[key] = value;
-        _error.IsVisible = false;
+        _apply.IsEnabled = TryBuildDraft(out _);
+        if (_apply.IsEnabled) _error.IsVisible = false;
     }
 
     private void ShowSetting()
@@ -279,13 +280,6 @@ internal sealed class ProfileSettingsDialog : StudioDialog
             }
             catch (FormatException ex)
             {
-                if ((_list.SelectedItem as ProfileSetting)?.Key != setting.Key)
-                {
-                    _category.SelectedItem = AllGroups;
-                    _configured.IsChecked = false;
-                    _search.Text = setting.Key;
-                    Filter(setting.Key);
-                }
                 _error.Text = $"{setting.Label} \u2014 {ex.Message}";
                 _error.IsVisible = true;
                 return false;
@@ -302,6 +296,7 @@ internal sealed class ProfileSettingsDialog : StudioDialog
         _source = dialog.Document;
         _options = _source.ConfigOptions();
         _edits.Clear();
+        _apply.IsEnabled = true;
         _error.IsVisible = false;
         ReloadCatalog();
     }

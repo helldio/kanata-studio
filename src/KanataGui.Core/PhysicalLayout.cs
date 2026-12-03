@@ -88,7 +88,7 @@ public static class PhysicalLayout
         {
             LayoutPreset.Iso => [$"esc|Escape {FunctionKeys} {PrintScreen} slck|scrlck|ScrollLock pause|break|brk",
                 Ansi[0], "tab q w e r t y u i o p [ ] ret:1.5:2",
-                "caps a s d f g h j k l ; ' bksl:1",
+                "caps a s d f g h j k l ; ' bksl:0.75",
                 "lsft:1.25 nubs|102d|IntlBackslash z x c v b n m , . / ro rsft:1.75", Ansi[4]],
             LayoutPreset.Ansi75 => ThinkPad,
             LayoutPreset.Tenkeyless => Tkl,

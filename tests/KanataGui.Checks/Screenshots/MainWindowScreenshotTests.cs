@@ -224,6 +224,63 @@ public sealed class MainWindowScreenshotTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(0, "60")]
+    [InlineData(1, "75")]
+    [InlineData(2, "tkl")]
+    [InlineData(3, "fullsize")]
+    [InlineData(4, "iso")]
+    [InlineData(5, "split")]
+    public void PhysicalLayoutsAtMinimumWindowSize(int index, string name)
+    {
+        using var studio = new StudioWindow(ChecksProgram.FullSizeProfile().AddSourceKey("ro").AddSourceKey("nubs"));
+        var window = studio.Window;
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        Control<ComboBox>(window, "Preset").SelectedIndex = index;
+        Dispatcher.UIThread.RunJobs();
+        var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
+        Assert.Equal(Enumerable.Range(0, 106), keys.Select(key => Assert.IsType<int>(key.Tag)).Where(key => key >= 0).Order());
+        ScreenshotHelper.Capture(window, $"24-minimum-layout-{name}.png");
+    }
+
+    [AvaloniaFact]
+    public async Task ApplyingAnUnmappedKeyAddsItToTheSourceAndAllLayers()
+    {
+        var original = Keymap.Create().AddLayer("nav");
+        using var studio = new StudioWindow(original);
+        var window = studio.Window;
+        try
+        {
+            Control<ComboBox>(window, "Preset").SelectedIndex = 1;
+            var keyboard = Control<Grid>(window, "Keyboard");
+            var functionKey = keyboard.Children.OfType<Button>().Single(key =>
+                Avalonia.Automation.AutomationProperties.GetName(key) == "f1 → Unmapped");
+            PointerClick(window, functionKey);
+            var binding = Assert.Single(window.OwnedWindows.OfType<BindingDialog>());
+            var escape = Assert.Single(binding.GetVisualDescendants().OfType<Button>(), button => Equals(button.Tag, "esc"));
+            PointerClick(binding, escape);
+            PointerClick(binding, Control<Button>(binding, "ApplyButton"));
+            await WaitUntilAsync(() => Control<TextBlock>(window, "SelectedBinding").Text == "base / f1    →    esc");
+            Assert.Equal("f1", binding.Document.Keys[^1].Name);
+            Assert.Equal("esc", binding.Document.Binding(0, binding.Document.Keys.Count - 1));
+            Assert.Equal("_", binding.Document.Binding(1, binding.Document.Keys.Count - 1));
+            Assert.Contains(keyboard.Children.OfType<Button>(),
+                key => Avalonia.Automation.AutomationProperties.GetName(key) == "f1 → esc");
+            window.Close();
+            var confirmation = Assert.Single(window.OwnedWindows);
+            ScreenshotHelper.Capture(confirmation, "28-unsaved-confirmation.png");
+            var discard = Assert.Single(confirmation.GetVisualDescendants().OfType<Button>(), button => Equals(button.Content, "Discard"));
+            PointerClick(confirmation, discard);
+            await WaitUntilAsync(() => !window.IsVisible);
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            if (window.IsVisible) window.ShowDocument(original, null);
+        }
+    }
+
     [AvaloniaFact]
     public void LayerAndProfileDialogs()
     {
@@ -248,6 +305,17 @@ public sealed class MainWindowScreenshotTests
             {
                 dialog.Show(studio.Window);
                 ScreenshotHelper.Capture(dialog, file);
+                if (dialog is ChordEditor)
+                {
+                    var release = dialog.GetVisualDescendants().OfType<RadioButton>()
+                        .Where(button => button.Content is "first-release" or "all-released").ToArray();
+                    Assert.Equal(2, release.Length);
+                    Assert.All(release, button =>
+                    {
+                        var viewport = button.GetVisualAncestors().OfType<ScrollContentPresenter>().First();
+                        Assert.True(new Rect(viewport.Bounds.Size).Contains(LayoutAuditor.BoundsIn(button, viewport)));
+                    });
+                }
             }
             finally { dialog.Close(); }
         }
@@ -283,6 +351,7 @@ public sealed class MainWindowScreenshotTests
                 tab.IsChecked = true;
                 Dispatcher.UIThread.RunJobs();
                 ScreenshotHelper.Capture(editor, $"19-action-{tab.Content!.ToString()!.ToLowerInvariant().Replace(" / ", "-")}.png");
+                if (Equals(tab.Content, "Key / shortcut")) AssertWholeKeyPickerRows(editor);
             }
         }
         finally { editor.Close(); }
@@ -335,6 +404,18 @@ public sealed class MainWindowScreenshotTests
                 && end.X <= viewportSize.Width + tolerance && end.Y <= viewportSize.Height + tolerance,
                 $"Key {ToolTip.GetTip(key)} exceeds the viewport at {start}–{end} in {viewportSize}.");
         });
+    }
+
+    private static void AssertWholeKeyPickerRows(Window window)
+    {
+        var picker = Assert.Single(window.GetVisualDescendants().OfType<KeyPicker>());
+        var results = Assert.Single(picker.Children.OfType<ScrollViewer>(), scroll => scroll.Content is WrapPanel);
+        var viewport = results.GetVisualDescendants().OfType<ScrollContentPresenter>().Single();
+        var clip = new Rect(viewport.Bounds.Size);
+        var visible = Assert.IsType<WrapPanel>(results.Content).Children.OfType<Button>()
+            .Select(button => LayoutAuditor.BoundsIn(button, viewport)).Where(bounds => bounds.Intersects(clip)).ToArray();
+        Assert.Equal(3, visible.Select(bounds => bounds.Y).Distinct().Count());
+        Assert.All(visible, bounds => Assert.True(clip.Contains(bounds), $"Key picker row is clipped at {bounds}."));
     }
 
     private static T Control<T>(Window window, string name) where T : Control =>

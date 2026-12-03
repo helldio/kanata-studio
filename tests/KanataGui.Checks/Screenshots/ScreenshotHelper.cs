@@ -14,6 +14,7 @@ internal static class ScreenshotHelper
         window.UpdateLayout();
         var size = PixelSize.FromSize(window.ClientSize, 1);
         Assert.True(size.Width > 0 && size.Height > 0, "The window has no drawable area.");
+        LayoutAuditor.AssertFits(window, fileName);
 
         string directory = FindOutputDirectory();
         Directory.CreateDirectory(directory);

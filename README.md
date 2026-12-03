@@ -22,6 +22,8 @@ For a release build, add `-c Release` to both commands.
 3. Select a key to see its current expression in the inspector below the keyboard. Click **Edit binding…** or double-click the key, then choose **Choose action…**. Click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata preview** to inspect the result. Click **Apply** in the picker and again in the binding dialog. **Edit native expression** also supports Enter to apply and Shift+Enter for a line break. **Cancel** discards the dialog's draft.
 4. An asterisk in the title and the **Unsaved edits** badge mark changes since the last open or save. **Save** (Ctrl+S) validates and writes the active file. The first save asks for a destination. **Export…** (Ctrl+Shift+S) chooses a destination and makes it the active profile. If another application changed the file on disk, direct save reports the conflict. Opening another profile, creating a new one, or closing the window prompts before discarding edits.
 
+Invalid action syntax and invalid or duplicate layer names show an inline message and disable the dialog's commit button until corrected.
+
 ### Keyboard view and layers
 
 **Physical layout** arranges the keys from the file's `defsrc`. The 75%, TKL, and full-size presets also show unmapped physical keys. Click one and apply a binding to add it to `defsrc`; other layers receive a transparent action (`_`). Choose **ANSI 60%**, **ANSI 75% / ThinkPad**, **ANSI TKL (80%)**, **ANSI Full-size (100%)**, **ABNT2 / ISO**, or **Split / Ortho Grid**. Opening a profile selects Full-size when it has numpad keys, ABNT2 / ISO when it has ISO keys, or TKL when it has function or navigation keys. The split view uses the authored rows with a gap between halves, or rows of twelve for a single-line source. Extra keys appear under **Custom keys**. The canvas scales to the available space, with vertical scrolling for split and custom rows when needed. The main window has a minimum size of 580 × 660. Changing the view preserves the source order, layer bindings, and saved text.
@@ -36,7 +38,7 @@ The visual editor reads one nonempty top-level `defsrc` and positional `deflayer
 
 Open **Settings** and choose **Profile Settings…** to edit the profile's global Kanata options. Search by label or directive name, browse by category, or use **In this profile** to show the options specified in the main file. The settings cover keyboard and layer behavior, tap-hold and chord timing, sequences, dynamic macros, mouse behavior, and platform-specific device and tray options.
 
-Use **Kanata default** to remove an explicit value and let the installed engine choose its default. Options such as input device lists show an example in their native syntax. **Apply** keeps the changes in the editor, and **Cancel** discards the draft. **Save**, **Export**, and **Run** check the result against the selected Kanata build. Platform and backend requirements appear next to the relevant options. [Kanata profile options](https://github.com/jtroo/kanata/blob/v1.12.0/docs/config.adoc#defcfg-options)
+Use **Kanata default** to remove an explicit value and let the installed engine choose its default. Options such as input device lists show an example in their native syntax. Invalid draft values disable **Apply** and identify the setting that needs correction. **Apply** keeps the changes in the editor, and **Cancel** discards the draft. **Save**, **Export**, and **Run** check the result against the selected Kanata build. Platform and backend requirements appear next to the relevant options. [Kanata profile options](https://github.com/jtroo/kanata/blob/v1.12.0/docs/config.adoc#defcfg-options)
 
 **Source** in the toolbar opens the current draft as native `.kbd` text with line numbers. **Validate** checks the draft with the selected Kanata executable; **Use edits** checks it again before applying it to the visual editor. Relative includes resolve beside the opened profile. **Edit profile source…** in Profile Settings opens the settings draft in the same editor. Use it to define sequences and virtual keys, add includes, or edit newer directives. **Use edits** returns the source to the settings draft. The visual editor requires a main-file `defsrc` and a positional `deflayer`. [Kanata configuration guide](https://jtroo.github.io/config.html)
 
@@ -110,9 +112,11 @@ dotnet test KanataGui.slnx
 dotnet run --project tests/KanataGui.Checks
 ```
 
-Both commands run the console harness. To supply a parser outside `PATH`, use `dotnet run --project tests/KanataGui.Checks -- "/path/to/kanata"`. The Avalonia checks use a headless backend. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable. Any failed assertion exits nonzero.
+Both commands run the console harness. To supply a parser outside `PATH`, set `KANATA_TEST_EXECUTABLE` to the full path of a Kanata TTY executable, or pass the path after `--` when running the console harness directly. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable.
 
-The solution test command also renders Skia screenshots into `artifacts/screenshots/` for visual review. The screenshots cover keyboard presets, the selected-key inspector, settings, process log, layer and profile dialogs, definition libraries, and action-picker modes. Run just these tests without an installed Kanata binary or a display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
+The solution test command also generates 120 deterministic profiles across all six keyboard presets. Each case checks the parsed model, exports through the real TTY parser, and compares UTF-8 bytes and the reopened document. A failing test identifies its preset and seed. The parser tests also exercise rejected edits and missing relative includes.
+
+The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
 
 ## Repository guide
 
@@ -124,5 +128,6 @@ The Avalonia window owns the active immutable `Keymap`, selected layer, saved-te
 | `src/KanataGui/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
 | `src/KanataGui/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
 | `tests/KanataGui.Checks/` | Document, parser, file handling, and Avalonia integration checks |
+| `tests/KanataGui.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
 
 The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](HANDOFF.md)

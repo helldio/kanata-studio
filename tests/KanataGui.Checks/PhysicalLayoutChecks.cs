@@ -64,7 +64,7 @@ internal static partial class Program
         for (int row = 1; row < 6; row++)
         {
             var spans = isoRows[row].Keys.Select(key => (key.Left, End: key.Left + key.Width)).ToList();
-            if (row == 3) spans.Add((13.75, 15));
+            if (row == 3) spans.Add((enter.Left, enter.Left + enter.Width));
             var ordered = spans.OrderBy(span => span.Left).ToArray();
             Require(ordered[0].Left == 0 && ordered[^1].End == 15 &&
                 ordered.Zip(ordered.Skip(1), (a, b) => a.End == b.Left).All(x => x), $"ISO row {row} has a gap or overlap.");

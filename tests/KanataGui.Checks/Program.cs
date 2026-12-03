@@ -19,7 +19,7 @@ internal static partial class Program
         {
             if (args.FirstOrDefault() is "--check" or "--no-wait") return RunProbe(args);
             if (args.Length > 1) throw new ArgumentException("Pass at most one path to a Kanata TTY executable.");
-            string engine = args.FirstOrDefault() ?? ProfileFiles.FindEngine()
+            string engine = args.FirstOrDefault() ?? Environment.GetEnvironmentVariable("KANATA_TEST_EXECUTABLE") ?? ProfileFiles.FindEngine()
                 ?? throw new FileNotFoundException("Pass the full path to the Kanata TTY executable.");
             CheckEdits();
             CheckDefinitions();
