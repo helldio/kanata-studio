@@ -213,6 +213,6 @@ The contributor guide records project boundaries and Git conventions. The handof
 
 ## License
 
-Copyright © 2026 Tesla XP.
+Copyright © 2026 helldio.
 
 Kanata Studio is licensed under the GNU General Public License, version 3 or any later version published by the Free Software Foundation (`GPL-3.0-or-later`). [Full license text](LICENSE)
