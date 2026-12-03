@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+
+PackageIdentifier: helldio.KanataStudio
+PackageVersion: '@VERSION@'
+InstallerType: inno
+Scope: user
+MinimumOSVersion: 10.0.19045.0
+UpgradeBehavior: install
+AppsAndFeaturesEntries:
+  - DisplayName: Kanata Studio
+    Publisher: helldio
+    ProductCode: '{50981DD1-F171-4556-925D-4BCC0489890F}_is1'
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/helldio/kanata-studio/releases/download/v@VERSION@/KanataStudio-@VERSION@-win-x64-setup.exe
+    InstallerSha256: '@SHA256@'
+ManifestType: installer
+ManifestVersion: 1.6.0

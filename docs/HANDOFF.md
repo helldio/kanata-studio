@@ -1,5 +1,13 @@
 # Kanata Studio development handoff
 
+## Windows release checkpoint
+
+The repository builds a per-user Windows x64 Inno Setup installer and versioned manifests for `helldio.KanataStudio`. The build packages the .NET runtime and third-party notices. The WinGet manifest uses the stable uninstall identity and hashes the generated installer. The Git version resolver now uses the `0.1.0` baseline on the current first-parent history. See the [Windows release guide](WINDOWS-RELEASE.md) for candidate generation and submission.
+
+On Windows, the solution built with zero warnings and errors, and `dotnet test` passed 240 synthetic and 46 headless tests plus the console harness. The separate console run used Kanata 1.12.0 TTY. A profile under a path with spaces and a destination-relative include returned exit 0 with `config file is valid`. An invalid binding returned exit 1 with `Unknown key/action: not-a-kanata-action`, and removing the include returned exit 1 with `Referenced unknown alias copy`.
+
+WinGet accepted the `0.2.1` manifests. The Windows smoke test silently installed a local `0.2.0` candidate, launched Studio, upgraded in place to `0.2.1`, and verified the Start menu shortcut, app version, bundled notices, and WinGet uninstall. A test profile outside the installation directory was preserved. The public release asset and catalog submission are pending.
+
 ## v0.1.0 baseline checkpoint
 
 The repository has an existing milestone history on main through e56c305. The working tree was clean before this checkpoint; HANDOFF_2.md was absent. The current Windows solution test run passed 240 synthetic tests, 45 headless tests, and the console checks with no compiler warnings or errors. Kanata's expected invalid-document checks emitted diagnostics, and some valid fixtures emitted configuration warnings. Build outputs remain ignored.

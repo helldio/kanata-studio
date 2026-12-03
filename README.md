@@ -2,6 +2,20 @@
 
 Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and chords visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](docs/HANDOFF.md)
 
+## Windows installer
+
+The x64 installer targets Windows 10 22H2 and Windows 11. It installs for the current user, adds a **Kanata Studio** Start menu shortcut, and includes the .NET runtime. Install a Kanata TTY executable separately and choose it under **Settings → Select Kanata binary…** if Studio does not find it on `PATH`. [Studio releases](https://github.com/helldio/kanata-studio/releases) · [Kanata releases](https://github.com/jtroo/kanata/releases)
+
+Once the package is listed in the WinGet community catalog, use these commands to install, update, or uninstall it. You can also uninstall from **Settings → Apps → Installed apps**.
+
+```powershell
+winget install --id helldio.KanataStudio --exact --source winget
+winget upgrade --id helldio.KanataStudio --exact --source winget
+winget uninstall --id helldio.KanataStudio --exact
+```
+
+To build a new installer and prepare its catalog submission, follow the [Windows release guide](docs/WINDOWS-RELEASE.md).
+
 ## Build and run
 
 Install the .NET 10 SDK and a Kanata TTY executable for your operating system. On Linux, use an X11 session or a Wayland session with XWayland enabled. Avalonia 11 uses the X11 backend in both cases. Debian-based systems need `libx11-6`, `libice6`, `libsm6`, and `libfontconfig1`. [Avalonia Linux guide](https://docs.avaloniaui.net/docs/platform-specific-guides/linux) · [Kanata releases](https://github.com/jtroo/kanata/releases)
