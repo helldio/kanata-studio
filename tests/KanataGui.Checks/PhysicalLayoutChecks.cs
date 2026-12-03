@@ -17,7 +17,7 @@ internal static partial class Program
 
     internal static Keymap Abnt2Profile(LayoutPreset preset) =>
         IdentityProfile(string.Join('\n', PhysicalLayout.Arrange([], preset)
-            .Select(row => string.Join(' ', row.Keys.Select(key => key.KeyName)))));
+            .Select(row => string.Join(' ', row.Keys.Where(key => key.Component == PhysicalComponent.Key).Select(key => key.KeyName)))));
 
     private static Keymap IdentityProfile(string source) =>
         Keymap.Parse($"(defcfg process-unmapped-keys no)\n(defsrc\n{source}\n)\n(deflayer base\n{source}\n)\n");
@@ -108,6 +108,7 @@ internal static partial class Program
             }
         }
 
+        CheckThinkPadAbnt();
         CheckSplit(compact);
         foreach (string key in new[] { "f2", "F11", "home", "pgup" })
             Require(PhysicalLayout.Infer(IdentityProfile(key).Keys) == LayoutPreset.Tenkeyless, $"Layout inference missed {key}.");
@@ -117,7 +118,40 @@ internal static partial class Program
             "Layout inference missed an ABNT2 profile with a numpad.");
         Require(PhysicalLayout.Infer(IdentityProfile("nubs f2").Keys) == LayoutPreset.Iso, "Layout inference lost ISO detection.");
         Require(PhysicalLayout.Infer(compact.Keys) == LayoutPreset.Ansi60, "The default profile no longer uses the 60% view.");
-        Console.WriteLine("ANSI, ABNT2, and split preset geometry, source coverage, and layout inference passed.");
+        Console.WriteLine("ANSI, ABNT2, ThinkPad ABNT, and split preset geometry, source coverage, and layout inference passed.");
+    }
+
+    private static void CheckThinkPadAbnt()
+    {
+        var profile = IdentityProfile("""
+            esc f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 home end ins del
+            grv 1 2 3 4 5 6 7 8 9 0 - = bspc
+            tab q w e r t y u i o p [ ] ret
+            caps a s d f g h j k l ; ' bksl
+            lsft nubs z x c v b n m , . / rsft
+            lctl lmet lalt spc ralt ro pgup up pgdn left down rght
+            """);
+        var slots = CheckPreset(profile, LayoutPreset.ThinkPadAbnt, 83, 15.09, 6);
+        var rows = PhysicalLayout.Arrange(profile.Keys, LayoutPreset.ThinkPadAbnt);
+        Require(rows.SelectMany(row => row.Keys).Where(key => key.Component == PhysicalComponent.Key)
+            .Select(key => key.Index).SequenceEqual(Enumerable.Range(0, profile.Keys.Count)),
+            "ThinkPad ABNT changed the physical source sequence.");
+        var enter = slots["ret"].Key;
+        Require(slots["ret"].Row == 2 && enter.Left == 13.5 && enter.LowerInset == 0.25 && enter.Height == 2 &&
+            slots["rsft"].Key.Left == 12.25 && slots["rsft"].Key.Width == 2.75,
+            "ThinkPad ABNT Enter or Right Shift geometry is incorrect.");
+        Require(slots["ro"].Row == 5 && slots["ro"].Key.Legend == "/ ? °" &&
+            slots["/"].Row == 4 && slots["/"].Key.Legend == "; :" && slots[";"].Key.Legend == "Ç",
+            "ThinkPad ABNT lost the distinction between printed legends and source names.");
+        var bottom = rows[5].Keys;
+        Require(bottom[0].KeyName == "lctl" && bottom[1].Component == PhysicalComponent.Fn &&
+            bottom[2].KeyName == "lmet" && bottom[7].Component == PhysicalComponent.FingerprintReader &&
+            rows[3].Keys.Any(key => key.Component == PhysicalComponent.TrackPoint),
+            "ThinkPad ABNT lost its bottom-row order or passive hardware.");
+        foreach (var (upper, lower) in new[] { ("pgup", "left"), ("up", "down"), ("pgdn", "rght") })
+            Require(Math.Abs(slots[upper].Key.Left - slots[lower].Key.Left) < 0.00001 &&
+                slots[upper].Key.Height == 0.5 && slots[lower].Key.Top == 0.5,
+                $"ThinkPad ABNT misaligned {upper} and {lower}.");
     }
 
     private static void CheckSplit(Keymap compact)
@@ -161,15 +195,17 @@ internal static partial class Program
         int count, double width, int height)
     {
         var rows = PhysicalLayout.Arrange(document.Keys, preset);
-        var placements = rows.SelectMany((group, row) => group.Keys.Select(key => (Key: key, Row: row))).ToArray();
+        var placements = rows.SelectMany((group, row) => group.Keys.Where(key => key.Component == PhysicalComponent.Key)
+            .Select(key => (Key: key, Row: row))).ToArray();
         Require(rows.Count == height && rows.All(row => !row.IsCustom) && placements.Length == count
-            && placements.Max(p => p.Key.Left + p.Key.Width) == width, $"{preset} did not fit the expected physical layout.");
+            && Math.Abs(placements.Max(p => p.Key.Left + p.Key.Width) - width) < 0.00001,
+            $"{preset} did not fit the expected physical layout.");
         var regions = placements.SelectMany(p => HitRegions(p.Key, p.Row)).ToArray();
         for (int i = 0; i < regions.Length; i++)
         {
             var region = regions[i];
             bool overlaps = regions.Take(i).Any(other => region.Top < other.Bottom && region.Bottom > other.Top &&
-                region.Left < other.Right && region.Right > other.Left);
+                region.Left < other.Right - 0.00001 && region.Right > other.Left + 0.00001);
             Require(!overlaps && region.Bottom <= rows.Count, $"{preset} misplaces {region.Name}.");
         }
 

@@ -111,7 +111,8 @@ public sealed class SyntheticProfileTests(ITestOutputHelper output)
         Assert.Contains(";; base bindings", document.Text);
         foreach (int row in Enumerable.Range(0, expected.Rows.Length))
             Assert.Contains($";; source row {row}", document.Text);
-        var placements = PhysicalLayout.Arrange(document.Keys, preset).SelectMany(row => row.Keys).ToArray();
+        var placements = PhysicalLayout.Arrange(document.Keys, preset).SelectMany(row => row.Keys)
+            .Where(key => key.Component == PhysicalComponent.Key).ToArray();
         Assert.Equal(preset switch
         {
             LayoutPreset.Ansi75 => 85,
@@ -120,6 +121,7 @@ public sealed class SyntheticProfileTests(ITestOutputHelper output)
             LayoutPreset.Iso => 89,
             LayoutPreset.Abnt2_75 => 86,
             LayoutPreset.Abnt2FullSize => 107,
+            LayoutPreset.ThinkPadAbnt => 83,
             LayoutPreset.Split => 62,
             _ => 61
         }, placements.Length);

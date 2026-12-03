@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         new(LayoutPreset.Iso, "ABNT2 / ISO"),
         new(LayoutPreset.Abnt2_75, "ABNT2 75%"),
         new(LayoutPreset.Abnt2FullSize, "ABNT2 Full-size (100%)"),
+        new(LayoutPreset.ThinkPadAbnt, "ThinkPad ABNT"),
         new(LayoutPreset.Split, "Split / Ortho Grid")
     ];
 
@@ -164,36 +165,49 @@ public partial class MainWindow : Window
             Keyboard.RowDefinitions.Add(new RowDefinition(unit, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
+                if (placement.Component != PhysicalComponent.Key)
+                {
+                    DrawKeyboardComponent(placement, row, unit);
+                    continue;
+                }
                 int index = placement.Index;
                 bool unmapped = index < 0;
                 string source = unmapped ? placement.KeyName : _document.Keys[index].Name;
+                string legend = placement.Legend ?? source;
                 string binding = unmapped ? "Unmapped" : _document.Binding(layer, index);
                 string? badge = _document.BindingBadge(binding);
                 bool modified = !unmapped && (savedLayer < 0 || binding != _saved.Binding(savedLayer, index));
                 var grid = new Grid();
-                bool showSource = !unmapped && placement.Height >= 1;
+                bool compact = placement.Height <= 0.5 && placement.Legend != null;
+                bool showLegendOnly = unmapped || (placement.Legend != null && binding == source);
+                bool showSource = !showLegendOnly && (placement.Height >= 1 || placement.Legend != null);
                 if (showSource)
                 {
                     grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                     grid.RowDefinitions.Add(new RowDefinition());
                     var top = new DockPanel();
-                    if (badge != null)
+                    if (badge != null && !compact)
                     {
                         var marker = new Border { Background = Ink(badge), CornerRadius = new CornerRadius(3), Padding = new Thickness(3,0,3,0),
                             Child = new TextBlock { Text = badge, FontSize = 9, FontWeight = FontWeight.Bold, Foreground = Ink("Surface") } };
                         DockPanel.SetDock(marker, Dock.Right);
                         top.Children.Add(marker);
                     }
-                    top.Children.Add(new TextBlock { Text = source, FontSize = 11, Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
+                    top.Children.Add(new TextBlock { Text = legend, FontSize = compact ? 10 : 11,
+                        Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
                     grid.Children.Add(top);
                 }
-                string label = unmapped ? source : KeycapLabel(binding);
-                var action = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
+                string label = showLegendOnly ? legend : KeycapLabel(binding);
+                var action = new TextBlock { Text = label, FontSize = compact && showSource ? 11 : 14, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
                     Foreground = Ink(unmapped ? "Muted" : modified ? "Warning" : "Ink"), VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis };
                 if (showSource) Grid.SetRow(action, 1);
                 grid.Children.Add(action);
-                var button = new Button { Classes = { "keycap" }, Content = grid, Tag = index, Padding = new Thickness(5, 4) };
+                var button = new Button
+                {
+                    Classes = { "keycap" }, Content = grid, Tag = index,
+                    Padding = new Thickness(placement.Legend == null ? 5 : 2, compact ? 0 : 4)
+                };
                 if (unmapped)
                 {
                     button.Opacity = 0.45;
@@ -201,7 +215,9 @@ public partial class MainWindow : Window
                     button.BorderBrush = Ink("Line");
                 }
                 KeycapGeometry.Place(button, placement, row, unit, unit, 2);
-                ToolTip.SetTip(button, $"{source} → {binding}");
+                string bindingDescription = $"{source} → {binding}";
+                string physicalDescription = placement.SecondaryLegend is { } secondary ? $"{legend} · {secondary}" : legend;
+                ToolTip.SetTip(button, placement.Legend == null ? bindingDescription : $"{physicalDescription}\n{bindingDescription}");
                 if (modified || index == _selectedKey) button.BorderBrush = Ink(index == _selectedKey ? "Accent" : "Warning");
                 AutomationProperties.SetName(button, $"{source} → {binding}");
                 button.Click += async (_, _) =>
@@ -238,6 +254,34 @@ public partial class MainWindow : Window
                 Keyboard.Children.Add(button);
             }
         }
+    }
+
+    private void DrawKeyboardComponent(PlacedKey placement, int row, double unit)
+    {
+        Control component;
+        double inset = 2;
+        if (placement.Component == PhysicalComponent.TrackPoint)
+        {
+            component = new Avalonia.Controls.Shapes.Ellipse { Fill = Ink("Danger"), IsHitTestVisible = false, ZIndex = 1 };
+            inset = 0;
+        }
+        else
+        {
+            bool fn = placement.Component == PhysicalComponent.Fn;
+            string description = fn ? "Fn · firmware key" : "Fingerprint reader";
+            component = new Border
+            {
+                Background = Ink("Surface"), BorderBrush = Ink("Line"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Child = new TextBlock { Text = fn ? "Fn" : "FP", Foreground = Ink("Muted"), FontSize = 12,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }
+            };
+            ToolTip.SetTip(component, description);
+            AutomationProperties.SetName(component, description);
+        }
+        KeycapGeometry.Place(component, placement, row, unit, unit, inset);
+        Keyboard.Children.Add(component);
     }
 
     private IEnumerable<Button> KeyButtons(int index) => Keyboard.Children.OfType<Button>().Where(button => Equals(button.Tag, index));

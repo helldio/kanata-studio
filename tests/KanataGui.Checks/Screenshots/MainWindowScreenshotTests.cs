@@ -173,7 +173,7 @@ public sealed class MainWindowScreenshotTests
         var preset = Control<ComboBox>(window, "Preset");
         Assert.Equal("ANSI Full-size (100%)", preset.SelectedItem?.ToString());
         Assert.Equal(new[] { "ANSI 60%", "ANSI 75% / ThinkPad", "ANSI TKL (80%)", "ANSI Full-size (100%)",
-            "ABNT2 / ISO", "ABNT2 75%", "ABNT2 Full-size (100%)", "Split / Ortho Grid" }, preset.Items.Select(item => item?.ToString()));
+            "ABNT2 / ISO", "ABNT2 75%", "ABNT2 Full-size (100%)", "ThinkPad ABNT", "Split / Ortho Grid" }, preset.Items.Select(item => item?.ToString()));
 
         var keyboard = Control<Grid>(window, "Keyboard");
         var keys = keyboard.Children.OfType<Button>().ToArray();
@@ -262,9 +262,13 @@ public sealed class MainWindowScreenshotTests
     [AvaloniaTheory]
     [InlineData(LayoutPreset.Abnt2_75, "ABNT2 75%", "29-layout-abnt2-75.png")]
     [InlineData(LayoutPreset.Abnt2FullSize, "ABNT2 Full-size (100%)", "30-layout-abnt2-fullsize.png")]
+    [InlineData(LayoutPreset.ThinkPadAbnt, "ThinkPad ABNT", "31-layout-thinkpad-abnt.png")]
     public void Abnt2PresetsDisplayAndHitTestTheIsoEnter(LayoutPreset preset, string label, string screenshot)
     {
-        using var studio = new StudioWindow(ChecksProgram.Abnt2Profile(preset), height: 760);
+        var document = ChecksProgram.Abnt2Profile(preset);
+        if (preset == LayoutPreset.ThinkPadAbnt)
+            document = document.Assign(0, document.Keys.ToList().FindIndex(key => key.Name == "ro"), "esc");
+        using var studio = new StudioWindow(document, height: 760);
         var window = studio.Window;
         if (preset == LayoutPreset.Abnt2FullSize)
             Assert.Equal(label, Control<ComboBox>(window, "Preset").SelectedItem?.ToString());
@@ -279,6 +283,11 @@ public sealed class MainWindowScreenshotTests
         Assert.Equal(backspace.Bounds.Right, enter.Bounds.Right, 1);
         Assert.Equal(shift.Bounds.Right, enter.Bounds.Right, 1);
         Assert.Equal(60, backslash.Width);
+        if (preset == LayoutPreset.ThinkPadAbnt)
+        {
+            var slash = Keycaps(keyboard, "ro").Single();
+            Assert.Equal(new[] { "/ ? °", "esc" }, slash.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+        }
         ScreenshotHelper.Capture(window, screenshot);
 
         PointerClick(window, enter, new Point(5, 10));
@@ -287,6 +296,35 @@ public sealed class MainWindowScreenshotTests
         Assert.StartsWith("base / bksl", Control<TextBlock>(window, "SelectedBinding").Text);
         PointerClick(window, enter, new Point(enter.Width - 10, enter.Height - 10));
         Assert.StartsWith("base / ret", Control<TextBlock>(window, "SelectedBinding").Text);
+    }
+
+    [AvaloniaFact]
+    public void ThinkPadAbntAtMinimumSizeKeepsPhysicalLegendsAndSourceBindings()
+    {
+        var document = ChecksProgram.Abnt2Profile(LayoutPreset.ThinkPadAbnt);
+        using var studio = new StudioWindow(document);
+        var window = studio.Window;
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        SelectPreset(window, "ThinkPad ABNT");
+        var keyboard = Control<Grid>(window, "Keyboard");
+        var keys = keyboard.Children.OfType<Button>().ToArray();
+        Assert.Equal(Enumerable.Range(0, 83), keys.Select(key => Assert.IsType<int>(key.Tag)).Order());
+        Assert.Contains(keyboard.Children.OfType<Border>(), border => AutomationProperties.GetName(border) == "Fn · firmware key");
+        Assert.Contains(keyboard.Children.OfType<Border>(), border => AutomationProperties.GetName(border) == "Fingerprint reader");
+        var slash = Keycaps(keyboard, "ro").Single();
+        Assert.Equal(5, Grid.GetRow(slash));
+        Assert.Contains(slash.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "/ ? °");
+        var up = Keycaps(keyboard, "up").Single();
+        var down = Keycaps(keyboard, "down").Single();
+        Assert.Equal(up.Bounds.Left, down.Bounds.Left, 1);
+        Assert.True(up.Bounds.Bottom < down.Bounds.Top);
+        AssertKeyboardFits(window, keys);
+        ScreenshotHelper.Capture(window, "32-minimum-layout-thinkpad-abnt.png");
+        PointerClick(window, slash);
+        Assert.StartsWith("base / ro", Control<TextBlock>(window, "SelectedBinding").Text);
+        PointerClick(window, down);
+        Assert.StartsWith("base / down", Control<TextBlock>(window, "SelectedBinding").Text);
     }
 
     [AvaloniaFact]

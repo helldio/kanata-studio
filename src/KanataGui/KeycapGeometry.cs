@@ -11,16 +11,16 @@ namespace KanataGui;
 
 internal static class KeycapGeometry
 {
-    public static void Place(Button button, PlacedKey key, int row, double columnUnit, double rowUnit, double inset)
+    public static void Place(Control control, PlacedKey key, int row, double columnUnit, double rowUnit, double inset)
     {
-        double width = button.Width = key.Width * columnUnit - 2 * inset;
-        double height = button.Height = key.Height * rowUnit - 2 * inset;
-        button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.VerticalAlignment = VerticalAlignment.Top;
-        button.Margin = new Thickness(key.Left * columnUnit + inset, key.Top * rowUnit + inset, inset, inset);
-        Grid.SetRow(button, row);
-        Grid.SetRowSpan(button, key.RowSpan);
-        if (key.LowerInset == 0) return;
+        double width = control.Width = key.Width * columnUnit - 2 * inset;
+        double height = control.Height = key.Height * rowUnit - 2 * inset;
+        control.HorizontalAlignment = HorizontalAlignment.Left;
+        control.VerticalAlignment = VerticalAlignment.Top;
+        control.Margin = new Thickness(key.Left * columnUnit + inset, key.Top * rowUnit + inset, inset, inset);
+        Grid.SetRow(control, row);
+        Grid.SetRowSpan(control, key.RowSpan);
+        if (key.LowerInset == 0 || control is not Button button) return;
 
         // Use the same polygon for painting and hit testing, so the backslash key owns the notch.
         double notch = key.LowerInset * columnUnit;

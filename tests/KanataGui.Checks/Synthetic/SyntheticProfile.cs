@@ -27,7 +27,8 @@ internal sealed class SyntheticProfile
         _newline = variant % 2 == 0 ? "\n" : "\r\n";
         var projected = PhysicalLayout.Arrange(preset == LayoutPreset.Ansi60 ? Keymap.Create().Keys : [], preset);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var physicalRows = projected.Select(row => row.Keys.Select(key => key.KeyName).Where(seen.Add).ToArray()).ToArray();
+        var physicalRows = projected.Select(row => row.Keys.Where(key => key.Component == PhysicalComponent.Key)
+            .Select(key => key.KeyName).Where(seen.Add).ToArray()).ToArray();
         Rows = preset == LayoutPreset.Split
             ? physicalRows.SelectMany(row => row).Chunk(8 + variant % 5).ToArray()
             : physicalRows;
