@@ -15,6 +15,14 @@ internal static partial class Program
 
     internal static Keymap FullSizeProfile() => IdentityProfile(FullSizeKeys);
 
+    internal static Keymap CompactProfile() => IdentityProfile("""
+          grv 1 2 3 4 5 6 7 8 9 0 - = bspc
+          tab q w e r t y u i o p [ ] bksl
+          caps a s d f g h j k l ; ' ret
+          lsft z x c v b n m , . / rsft
+          lctl lmet lalt spc ralt rmet menu rctl
+        """);
+
     internal static Keymap Abnt2Profile(LayoutPreset preset) =>
         IdentityProfile(string.Join('\n', PhysicalLayout.Arrange([], preset)
             .Select(row => string.Join(' ', row.Keys.Where(key => key.Component == PhysicalComponent.Key).Select(key => key.KeyName)))));
@@ -24,7 +32,7 @@ internal static partial class Program
 
     private static void CheckPhysicalLayouts()
     {
-        var compact = Keymap.Create();
+        var compact = CompactProfile();
         var splitBackspace = IdentityProfile("esc " + string.Join(' ', compact.Keys.Select(key => key.Name)));
         var full = FullSizeProfile();
         var tkl = Without(full, "nlck kp/ kp* kp- kp7 kp8 kp9 kp+ kp4 kp5 kp6 kp1 kp2 kp3 kprt kp0 kp.");
@@ -54,9 +62,10 @@ internal static partial class Program
                 && Enumerable.Range(1, 12).All(n => rows[0].Keys.Any(key => key.KeyName == $"f{n}" && key.Index == -1))
                 && rows[1].Keys.Any(key => key.KeyName == "grv"), $"{preset} lost its unmapped function row.");
         }
-        var added = compact.AddLayer("other").AddSourceKey("f1");
-        Require(added.Keys[^1].Name == "f1" && added.Binding(0, added.Keys.Count - 1) == "_"
-            && added.Binding(1, added.Keys.Count - 1) == "_", "Adding a source key did not extend all layers.");
+        var template = Keymap.Create();
+        Require(template.Keys.Count == 85 && PhysicalLayout.Infer(template.Keys) == LayoutPreset.Ansi75
+            && template.Keys.Select((key, index) => key.Name == template.Binding(0, index)).All(identity => identity),
+            "The default profile must use the complete ANSI 75% identity layout.");
 
         foreach (var (preset, count, width) in new[]
         {
@@ -117,7 +126,7 @@ internal static partial class Program
         Require(PhysicalLayout.Infer(IdentityProfile("nlck nubs").Keys) == LayoutPreset.Abnt2FullSize,
             "Layout inference missed an ABNT2 profile with a numpad.");
         Require(PhysicalLayout.Infer(IdentityProfile("nubs f2").Keys) == LayoutPreset.Iso, "Layout inference lost ISO detection.");
-        Require(PhysicalLayout.Infer(compact.Keys) == LayoutPreset.Ansi60, "The default profile no longer uses the 60% view.");
+        Require(PhysicalLayout.Infer(compact.Keys) == LayoutPreset.Ansi60, "Layout inference missed the 61-key ANSI profile.");
         Console.WriteLine("ANSI, ABNT2, ThinkPad ABNT, and split preset geometry, source coverage, and layout inference passed.");
     }
 

@@ -17,7 +17,7 @@ For a release build, add `-c Release` to both commands.
 
 ## Edit a keymap
 
-1. Start with the compact identity-mapped keyboard or use **Open…** to select a UTF-8 `.kbd` profile. **New** restores the identity template.
+1. Start with the 85-key ANSI 75% / ThinkPad identity-mapped keyboard or use **Open…** to select a UTF-8 `.kbd` profile. **New** restores this identity template as an untitled `kanata.kbd`.
 2. Choose a layer, or click **+** and enter a name. Start with transparent keys (`_`) or copy bindings from an existing layer. To reach a layer named `nav` while typing, assign `(layer-while-held nav)` to a key on your base layer.
 3. Select a key to see its current expression in the inspector below the keyboard. Click **Edit binding…** or double-click the key, then choose **Choose action…**. Click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata preview** to inspect the result. Click **Apply** in the picker and again in the binding dialog. **Edit native expression** also supports Enter to apply and Shift+Enter for a line break. **Cancel** discards the dialog's draft.
 4. An asterisk in the title and the **Unsaved edits** badge mark changes since the last open or save. **Save** (Ctrl+S) validates and writes the active file. The first save asks for a destination. **Export…** (Ctrl+Shift+S) chooses a destination and makes it the active profile. If another application changed the file on disk, direct save reports the conflict. Opening another profile, creating a new one, or closing the window prompts before discarding edits.
@@ -28,7 +28,7 @@ Invalid action syntax and invalid or duplicate layer names show an inline messag
 
 ### Keyboard view and layers
 
-**Physical layout** arranges the keys from the file's `defsrc`. Unmapped keys appear on dimmer keycaps. Click one and apply a binding to add it to `defsrc`. Other layers receive a transparent action (`_`). Studio includes ANSI 60%, ANSI 65%, ANSI 75% / ThinkPad, ANSI TKL (80%), ANSI Full-size (100%), ABNT2 / ISO, ABNT2 75%, ABNT2 Full-size (100%), ThinkPad ABNT, and Split / Ortho Grid. Opening a profile with ISO and numpad keys selects **ABNT2 Full-size (100%)**. With ISO keys alone it selects **ABNT2 / ISO**.
+**Physical layout** arranges the keys from the file's `defsrc`. Unmapped keys appear on dimmer keycaps. Click one and apply a binding to insert it in visual order, from top to bottom and left to right. Each other layer receives the key's identity action at the same position. Studio includes ANSI 60%, ANSI 65%, ANSI 75% / ThinkPad, ANSI TKL (80%), ANSI Full-size (100%), ABNT2 / ISO, ABNT2 75%, ABNT2 Full-size (100%), ThinkPad ABNT, and Split / Ortho Grid. Opening a profile with ISO and numpad keys selects **ABNT2 Full-size (100%)**. With ISO keys alone it selects **ABNT2 / ISO**.
 
 Split / Ortho Grid has a six-unit left half, a one-unit gap, and an eight-unit right half, with 5/T/G/B on the left and 6/Y/H/N on the right. Both Space thumb keys edit the same source binding. ABNT2 Full-size uses the Brazilian 107-key numpad with separate `kp.` and `kp,` keys. The keyboard scales to the available space, including at the 580 × 660 minimum window size. Keys outside the selected layout appear under **Custom keys**, with vertical scrolling when needed. Changing the physical layout preserves source order, bindings, and saved text.
 
@@ -50,7 +50,7 @@ Use **Kanata default** to remove an explicit value and let the installed engine 
 
 ### Custom physical layouts
 
-Choose **Import...** beside **Physical layout**, then open a UTF-8 JSON layout file. Studio validates it, installs a personal copy, and selects it for the current profile. If the filename, layout ID, or display name is already in use, Studio appends a numeric suffix to the conflicting value. Import errors appear below the keyboard. Opening or creating another profile selects an inferred built-in layout, and the imported layout remains available in the selector.
+Choose **Import...** beside **Physical layout**, then open a UTF-8 JSON layout file. Studio validates it, installs a personal copy, and selects it for the current profile. If the filename, layout ID, or display name is already in use, Studio appends a numeric suffix to the conflicting value. Import errors appear below the keyboard. Opening another profile selects an inferred built-in layout. The imported layout remains available in the selector.
 
 Studio also discovers JSON files when it starts. Put personal layouts in `%AppData%\KanataStudio\layouts` on Windows or `$XDG_CONFIG_HOME/kanata-studio/layouts` on Linux. If `XDG_CONFIG_HOME` has no absolute path, use `~/.config/kanata-studio/layouts`. You can also place JSON files in the `layouts/` directory beside the executable. Personal layouts take precedence over app-local custom layouts with the same ID. Built-in IDs are reserved. Studio falls back to the embedded preset if a shipped JSON file is missing or invalid. To remove a personal layout, delete its installed JSON file and reopen Studio.
 

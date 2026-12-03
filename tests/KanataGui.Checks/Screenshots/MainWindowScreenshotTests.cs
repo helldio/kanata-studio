@@ -22,12 +22,14 @@ public sealed class MainWindowScreenshotTests
     [AvaloniaFact]
     public void InitialLayoutShowsKeyboardAndPalette()
     {
-        using var studio = new StudioWindow();
+        using var studio = new StudioWindow(height: 760);
         var window = studio.Window;
         var keyboard = Control<Grid>(window, "Keyboard");
         var board = Control<ScrollViewer>(window, "BoardScroll");
         var keys = keyboard.GetVisualDescendants().OfType<Button>().ToArray();
-        Assert.Equal(Keymap.Create().Keys.Count, keys.Length);
+        Assert.Equal("ANSI 75% / ThinkPad", Control<ComboBox>(window, "Preset").SelectedItem?.ToString());
+        Assert.Equal(85, keys.Length);
+        Assert.All(keys, key => Assert.True(Assert.IsType<int>(key.Tag) >= 0));
         Assert.All(keys, key =>
         {
             Assert.True(key.IsEffectivelyVisible && key.IsEnabled && key.Bounds.Width > 0);
@@ -55,6 +57,29 @@ public sealed class MainWindowScreenshotTests
             Assert.Equal(14, icon.Height);
         });
         ScreenshotHelper.Capture(window, "01-main-window.png");
+    }
+
+    [AvaloniaFact]
+    public void NewProfileRestoresAnsi75AfterOpeningACompactProfile()
+    {
+        using var studio = new StudioWindow(ChecksProgram.CompactProfile(), saveProbeProfile: true);
+        var window = studio.Window;
+        var selector = Control<ComboBox>(window, "Preset");
+        Assert.Equal("ANSI 60%", selector.SelectedItem?.ToString());
+
+        var toolbar = Control<WrapPanel>(window, "Toolbar");
+        var newProfile = Assert.Single(toolbar.Children.OfType<Button>(), button => AutomationProperties.GetName(button) == "New");
+        PointerClick(window, newProfile);
+
+        Assert.StartsWith("kanata.kbd", window.Title);
+        Assert.Equal("ANSI 75% / ThinkPad", selector.SelectedItem?.ToString());
+        var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
+        Assert.Equal(85, keys.Length);
+        Assert.Contains(keys, key => AutomationProperties.GetName(key) == "f12 → f12");
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        ScreenshotHelper.Capture(window, "35-minimum-new-profile.png");
+        AssertKeyboardFits(window, keys);
     }
 
     [AvaloniaFact]
@@ -151,8 +176,9 @@ public sealed class MainWindowScreenshotTests
     [AvaloniaFact]
     public void CompactProfileShowsUnmappedThinkPadFunctionRow()
     {
-        using var studio = new StudioWindow(height: 760);
+        using var studio = new StudioWindow(ChecksProgram.CompactProfile(), height: 760);
         var window = studio.Window;
+        Assert.Equal("ANSI 60%", Control<ComboBox>(window, "Preset").SelectedItem?.ToString());
         SelectPreset(window, "ANSI 75% / ThinkPad");
         var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
         var functionKeys = keys.Where(key => Grid.GetRow(key) == 0).ToArray();
@@ -251,7 +277,8 @@ public sealed class MainWindowScreenshotTests
     [InlineData("Split / Ortho Grid", "split")]
     public void PhysicalLayoutsAtMinimumWindowSize(string preset, string name)
     {
-        using var studio = new StudioWindow(ChecksProgram.FullSizeProfile().AddSourceKey("ro").AddSourceKey("nubs"));
+        var layout = PhysicalLayoutCatalog.GetEmbedded(LayoutPreset.Abnt2FullSize);
+        using var studio = new StudioWindow(ChecksProgram.FullSizeProfile().AddSourceKey("ro", layout).AddSourceKey("nubs", layout));
         var window = studio.Window;
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
@@ -445,7 +472,7 @@ public sealed class MainWindowScreenshotTests
     [AvaloniaFact]
     public async Task ApplyingAnUnmappedKeyAddsItToTheSourceAndAllLayers()
     {
-        var original = Keymap.Create().AddLayer("nav");
+        var original = ChecksProgram.CompactProfile().AddLayer("nav");
         using var studio = new StudioWindow(original);
         var window = studio.Window;
         try
@@ -460,9 +487,9 @@ public sealed class MainWindowScreenshotTests
             PointerClick(binding, escape);
             PointerClick(binding, Control<Button>(binding, "ApplyButton"));
             await WaitUntilAsync(() => Control<TextBlock>(window, "SelectedBinding").Text == "base / f1    →    esc");
-            Assert.Equal("f1", binding.Document.Keys[^1].Name);
-            Assert.Equal("esc", binding.Document.Binding(0, binding.Document.Keys.Count - 1));
-            Assert.Equal("_", binding.Document.Binding(1, binding.Document.Keys.Count - 1));
+            Assert.Equal("f1", binding.Document.Keys[0].Name);
+            Assert.Equal("esc", binding.Document.Binding(0, 0));
+            Assert.Equal("f1", binding.Document.Binding(1, 0));
             Assert.Contains(keyboard.Children.OfType<Button>(),
                 key => Avalonia.Automation.AutomationProperties.GetName(key) == "f1 → esc");
             window.Close();

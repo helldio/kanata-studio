@@ -285,8 +285,8 @@ public partial class MainWindow : Window
                 {
                     if (unmapped)
                     {
-                        var draft = _document.AddSourceKey(source);
-                        int newIndex = draft.Keys.Count - 1;
+                        var draft = _document.AddSourceKey(source, layout);
+                        int newIndex = draft.Keys.ToList().FindIndex(key => key.Name == source);
                         var dialog = new BindingDialog(draft, layer, newIndex);
                         if (await dialog.ShowDialog<bool>(this))
                         {

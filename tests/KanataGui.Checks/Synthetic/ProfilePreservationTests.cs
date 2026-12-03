@@ -7,6 +7,44 @@ namespace KanataGui.Synthetic;
 
 public sealed class ProfilePreservationTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task InsertingFunctionRowPreservesPositionalBindingsAndNativeText()
+    {
+        var layout = PhysicalLayoutCatalog.GetEmbedded(LayoutPreset.Ansi75);
+        layout = layout with { Keys = layout.Keys.Reverse().ToArray() };
+        var compact = PhysicalLayout.Arrange([new SourceKey("grv", 0, 1)], LayoutPreset.Ansi60);
+        string keys = string.Join("\r\n", compact.Select(row => "  " + string.Join(' ', row.Keys.Select(key => key.KeyName))));
+        string baseBindings = keys.Replace("  grv 1", "  (tap-hold 150 200 grv lctl)  1");
+        string navBindings = keys.Replace("  grv 1", "  @copy  #| Keep this spacing |#  _");
+        string header = "\uFEFF;; Compact profile\r\n(defcfg process-unmapped-keys no)\r\n(include actions.kbd)\r\n";
+        string source = $"{header}(defsrc\r\n{keys}\r\n)\r\n(deflayer base\r\n{baseBindings}\r\n)" +
+            $"\r\n(deflayer nav\r\n{navBindings}\r\n)\r\n;; Keep this footer";
+        var original = Keymap.Parse(source);
+        Assert.Equal(61, original.Keys.Count);
+
+        var f6 = original.AddSourceKey("f6", layout);
+        Assert.Equal(new[] { "f6", "grv" }, f6.Keys.Take(2).Select(key => key.Name));
+        Assert.All(Enumerable.Range(0, original.LayerNames.Count), layer => Assert.Equal("f6", f6.Binding(layer, 0)));
+        var edited = f6.Assign(0, 0, "volu").AddSourceKey("esc", layout).AddSourceKey("f1", layout);
+        Assert.Equal(new[] { "esc", "f1", "f6" }.Concat(original.Keys.Select(key => key.Name)),
+            edited.Keys.Select(key => key.Name));
+        Assert.Equal(source.Replace($"\r\n{keys}", $"\r\n  esc f1 f6\r\n{keys}")
+            .Replace($"\r\n{baseBindings}", $"\r\n  esc f1 volu\r\n{baseBindings}")
+            .Replace($"\r\n{navBindings}", $"\r\n  esc f1 f6\r\n{navBindings}"), edited.Text);
+        foreach (int layer in Enumerable.Range(0, original.LayerNames.Count))
+            Assert.Equal(Enumerable.Range(0, original.Keys.Count).Select(key => original.Binding(layer, key)),
+                Enumerable.Range(3, original.Keys.Count).Select(key => edited.Binding(layer, key)));
+
+        var directory = Directory.CreateTempSubdirectory("Kanata function row ");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(directory.FullName, "actions.kbd"), "(defalias copy C-c)");
+            AssertValid(await ProfileFiles.ExportAsync(edited, Path.Combine(directory.FullName, "compact profile.kbd"),
+                SyntheticProfileTests.FindEngine(), overwrite: false));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
     [Theory]
     [InlineData("workstation.kbd", "base", "a", "  a  @dance", "  C-a  @dance", false)]
     [InlineData("workstation.kbd", "base", "a", "  a  @dance", "  C-a  @dance", true)]

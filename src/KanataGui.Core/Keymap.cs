@@ -40,13 +40,10 @@ public sealed partial class Keymap
 
     public static Keymap Create()
     {
-        const string layout = """
-              grv 1 2 3 4 5 6 7 8 9 0 - = bspc
-              tab q w e r t y u i o p [ ] bksl
-              caps a s d f g h j k l ; ' ret
-              lsft z x c v b n m , . / rsft
-              lctl lmet lalt spc ralt rmet menu rctl
-            """;
+        var rows = PhysicalLayoutCatalog.GetEmbedded(LayoutPreset.Ansi75).Keys
+            .Where(key => key.KeyCode != null).OrderBy(key => key.Y).ThenBy(key => key.X)
+            .GroupBy(key => key.Y);
+        string layout = string.Join('\n', rows.Select(row => "  " + string.Join(' ', row.Select(key => key.KeyCode))));
         return Parse($"(defcfg process-unmapped-keys no)\n\n(defsrc\n{layout}\n)\n\n(deflayer base\n{layout}\n)\n");
     }
 
@@ -100,19 +97,55 @@ public sealed partial class Keymap
         _ => 1
     };
 
-    public Keymap AddSourceKey(string keyName)
+    public Keymap AddSourceKey(string keyName, PhysicalLayout layout)
     {
         if (string.IsNullOrWhiteSpace(keyName) || NativeSyntax.Read(keyName) is not [{ Items: null } atom] || atom.Read(keyName) != keyName)
             throw new ArgumentException("Expected a physical key name.", nameof(keyName));
         if (Keys.Any(key => string.Equals(key.Name, keyName, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException("The source key already exists.", nameof(keyName));
+        // Use the same projection as the keyboard, including aliases and the resulting split Backspace variant.
+        int newKey = Keys.Count;
+        var positions = layout.Arrange([.. Keys, new SourceKey(keyName, 0, KeyWidth(keyName))])
+            .Where(row => !row.IsCustom)
+            .SelectMany((row, index) => row.Keys.Select(key => (key.Index, Row: index, key.Top, key.Left)))
+            .Where(key => key.Index >= 0)
+            .OrderBy(key => key.Row).ThenBy(key => key.Top).ThenBy(key => key.Left)
+            .DistinctBy(key => key.Index).ToArray();
+        int rank = Array.FindIndex(positions, key => key.Index == newKey);
+        var successors = rank < 0 ? [] : positions[(rank + 1)..];
+        int index = successors.Select(key => key.Index).DefaultIfEmpty(newKey).Min();
+        bool endsRow = index < newKey && positions[rank].Row != positions.First(key => key.Index == index).Row;
+        bool joinsPreviousRow = endsRow && positions.Any(key => key.Index == index - 1 && key.Row == positions[rank].Row);
+
         var source = _forms.Single(form => form.Items![0].Read(Text) == "defsrc");
-        var inserts = new List<(int Position, string Value)> { (source.Items![^1].End, " " + keyName) };
-        inserts.AddRange(_layers.Select(layer => (layer.Actions[^1].End, " _")));
+        var inserts = new List<(int Position, string Value)>
+        {
+            InsertSourceToken(source.Items!.Skip(1).ToArray(), index, keyName, endsRow, joinsPreviousRow)
+        };
+        inserts.AddRange(_layers.Select(layer => InsertSourceToken(layer.Actions, index, keyName, endsRow, joinsPreviousRow)));
         string updated = Text;
         foreach (var (position, value) in inserts.OrderByDescending(item => item.Position))
             updated = updated.Insert(position, value);
         return Parse(updated);
+    }
+
+    private (int Position, string Value) InsertSourceToken(
+        Expression[] tokens, int index, string keyName, bool endsRow, bool joinsPreviousRow)
+    {
+        if (index == tokens.Length) return (tokens[^1].End, " " + keyName);
+
+        int next = tokens[index].Start;
+        string separator = NativeSyntax.IsAtomBoundary(Text[next - 1]) ? "" : " ";
+        if (!endsRow) return (next, separator + keyName + " ");
+
+        string newline = Text.Contains("\r\n") ? "\r\n" : "\n";
+        if (joinsPreviousRow && Text.AsSpan(tokens[index - 1].End, next - tokens[index - 1].End).Contains('\n'))
+            return (tokens[index - 1].End, " " + keyName);
+
+        string indent = Text[(Text.LastIndexOf('\n', next - 1) + 1)..next];
+        if (indent.All(ch => ch is ' ' or '\t'))
+            return (next, keyName + newline + indent);
+        return (next, (joinsPreviousRow ? separator : newline + "  ") + keyName + newline + "  ");
     }
 
     public Keymap AddLayer(string name)

@@ -65,6 +65,10 @@ public sealed record PhysicalLayout
             || name is ['k', 'p', >= '0' and <= '9'] || name.StartsWith("numpad", StringComparison.Ordinal)))
             return iso ? LayoutPreset.Abnt2FullSize : LayoutPreset.FullSize;
         if (iso) return LayoutPreset.Iso;
+        var ansi75 = PhysicalLayoutCatalog.GetEmbedded(LayoutPreset.Ansi75);
+        if (names.Length == ansi75.Keys.Count(key => key.KeyCode != null) &&
+            names.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(ansi75.Keys.Select(key => key.KeyCode).OfType<string>()))
+            return LayoutPreset.Ansi75;
         if (names.Any(name => name is "f1" or "f2" or "f3" or "f4" or "f5" or "f6" or "f7" or "f8" or "f9" or "f10" or "f11" or "f12"
             or "prnt" or "prtsc" or "printscreen" or "slck" or "scrlck" or "scrolllock" or "pause" or "break" or "brk"
             or "ins" or "insert" or "del" or "delete" or "home" or "end" or "pgup" or "pageup" or "pgdn" or "pagedown"

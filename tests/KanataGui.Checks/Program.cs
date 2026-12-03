@@ -295,8 +295,8 @@ internal static partial class Program
         Edit("tab", apply: false);
         Require(window.OwnedWindows.Count == 0 && !window.Title!.Contains('*') &&
             ToolTip.GetTip(FirstKey()) as string == $"{original} \u2192 {original}", "Cancel changed the selected binding.");
-        Edit("esc");
-        Require(window.Title!.Contains('*') && ToolTip.GetTip(FirstKey()) as string == $"{original} → esc", "Binding was not applied in the editor.");
+        Edit("tab");
+        Require(window.Title!.Contains('*') && ToolTip.GetTip(FirstKey()) as string == $"{original} → tab", "Binding was not applied in the editor.");
         Edit(original);
         Require(!window.Title!.Contains('*'), "Restoring the binding did not clear the dirty state.");
         CheckPickers(window);
