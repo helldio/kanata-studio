@@ -1,9 +1,10 @@
 using System.IO;
 using System.Text;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Interactivity;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
 using KanataGui;
 using KanataGui.Core;
 
@@ -26,9 +27,10 @@ internal static partial class Program
             CheckLogin(engine).GetAwaiter().GetResult();
             CheckFiles(engine).GetAwaiter().GetResult();
             CheckRun(engine).GetAwaiter().GetResult();
+            if (OperatingSystem.IsLinux()) CheckLinuxRuntime().GetAwaiter().GetResult();
             CheckWorkspaceFiles(engine).GetAwaiter().GetResult();
             CheckWindow(engine);
-            Console.WriteLine("Document, export, parser, launch, and WPF editing checks passed.");
+            Console.WriteLine("Document, export, parser, launch, and Avalonia editing checks passed.");
             return 0;
         }
         catch (Exception ex)
@@ -41,6 +43,22 @@ internal static partial class Program
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static string ProbeExecutable => Path.Combine(AppContext.BaseDirectory,
+        OperatingSystem.IsWindows() ? "KanataGui.Checks.exe" : "KanataGui.Checks");
+
+    private static void Click(Button button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void SelectAndEdit(MainWindow window, Button key)
+    {
+        key.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.FindControl<Button>("EditBindingButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
     }
 
     private const string Example = "\uFEFF;; two bindings\r\n(defsrc a b)\r\n" +
@@ -157,8 +175,9 @@ internal static partial class Program
             File.WriteAllText(source, saved.Text);
             var draft = saved.AddLayer("nav").Assign(0, 0, "esc");
             File.WriteAllText(Path.Combine(folder, "expected.txt"), draft.Text);
-            string executable = Path.Combine(AppContext.BaseDirectory, "KanataGui.Checks.exe");
-            var run = await KanataRun.StartAsync(draft, source, executable);
+            string executable = ProbeExecutable;
+            var probe = new ProbeKanataRuntime();
+            var run = await probe.StartAsync(draft, source, executable);
             try
             {
                 string started = Path.Combine(folder, "started.txt");
@@ -167,7 +186,7 @@ internal static partial class Program
                 Require(!run.Completion.IsCompleted, "The test remapper exited before Stop.");
                 try
                 {
-                    await KanataRun.StartAsync(draft.Assign(0, 1, "invalid-restart-action"), source, engine, replace: run);
+                    await probe.StartAsync(draft.Assign(0, 1, "invalid-restart-action"), source, engine, replace: run);
                     throw new InvalidOperationException("Restart accepted an invalid action.");
                 }
                 catch (InvalidDataException ex) when (ex.Message.Contains("invalid-restart-action")) { }
@@ -177,7 +196,7 @@ internal static partial class Program
                 draft = draft.Assign(0, 2, "tab");
                 File.WriteAllText(Path.Combine(folder, "expected.txt"), draft.Text);
                 File.Delete(started);
-                run = await KanataRun.StartAsync(draft, source, executable, replace: previous);
+                run = await probe.StartAsync(draft, source, executable, replace: previous);
                 while (!File.Exists(started) && !run.Completion.IsCompleted) await Task.Delay(25, timeout.Token);
                 Require(previous.StopRequested && !File.Exists(oldSnapshot) && !run.Completion.IsCompleted,
                     "Restart failed to replace the owned session.");
@@ -190,7 +209,7 @@ internal static partial class Program
             Require(run.StopRequested && !File.Exists(File.ReadAllText(Path.Combine(folder, "checked.txt"))),
                 "Stopping the remapper left its snapshot behind.");
             File.WriteAllText(Path.Combine(folder, "exit-now"), "");
-            run = await KanataRun.StartAsync(draft, source, executable);
+            run = await probe.StartAsync(draft, source, executable);
             var exit = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10));
             Require(exit.ExitCode == 7 && exit.Diagnostics.Contains("probe exited") && !run.StopRequested,
                 "Natural exit lost status or diagnostics.");
@@ -201,42 +220,86 @@ internal static partial class Program
         finally { Directory.Delete(folder, recursive: true); }
     }
 
+    private sealed class ProbeKanataRuntime : KanataRuntimeService
+    {
+        protected override string[] ExecutableNames => [];
+    }
+
+    private static async Task CheckLinuxRuntime()
+    {
+        var runtime = new LinuxKanataRuntime();
+        Require(runtime.ResolveSelectedExecutable(ProbeExecutable) == ProbeExecutable, "Linux rejected an executable path.");
+        var original = Keymap.Parse("(defsrc ralt)(deflayer base ralt)");
+        var edited = original.Assign(0, 0, "bspc");
+        Require(ReferenceEquals(runtime.PrepareBindingEdit(original, edited), edited), "Linux added Windows AltGr handling.");
+
+        string folder = Directory.CreateTempSubdirectory("Studio Linux launch ").FullName;
+        try
+        {
+            string profile = Path.Combine(folder, "profile.kbd");
+            File.WriteAllText(profile, edited.Text);
+            File.WriteAllText(Path.Combine(folder, "expected.txt"), edited.Text);
+            File.WriteAllText(Path.Combine(folder, "exit-now"), "");
+            try
+            {
+                var run = await runtime.StartAsync(edited, profile, ProbeExecutable);
+                try
+                {
+                    var result = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+                    Require(result.ExitCode == 7 && result.Diagnostics.Contains("probe exited"),
+                        "Linux launch lost the probe's exit status or diagnostics.");
+                    Console.WriteLine("Linux launch validated and owned the probe process.");
+                }
+                finally { run.Stop(); await run.Completion; }
+            }
+            catch (IOException ex) when (ex.Message.Contains("/dev/uinput"))
+            {
+                Require(File.Exists(Path.Combine(folder, "checked.txt")) && !File.Exists(Path.Combine(folder, "started.txt")),
+                    "Linux did not check the profile or started a process without uinput access.");
+                Console.WriteLine(ex.Message);
+            }
+            Require(Directory.GetFiles(folder, "*.kbd").SequenceEqual([profile]), "Linux launch left a snapshot.");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
     private static void CheckWindow(string engine)
     {
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        foreach (var uri in new[] { "/PresentationFramework.Fluent;component/Themes/Fluent.Dark.xaml", "/KanataGui;component/StudioTheme.xaml" })
-            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri(uri, UriKind.Relative) });
-        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
+        AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+        SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         string folder = Directory.CreateTempSubdirectory("Studio window ").FullName;
-        var startup = new LoginStartup(LoginPlatform.Windows, folder);
-        var window = new MainWindow(startup, engine) { ShowInTaskbar = false, ShowActivated = false };
+        var startup = new LoginStartup(OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux, folder);
+        var window = new MainWindow(startup, engine, new WindowsKanataRuntime()) { ShowInTaskbar = false, ShowActivated = false };
         window.Show();
-        Require(window.Title.StartsWith("kanata.kbd"), "New profile has the wrong default name.");
-        var keyboard = (StackPanel)window.FindName("Keyboard");
+        Require(window.Title!.StartsWith("kanata.kbd"), "New profile has the wrong default name.");
+        var keyboard = window.FindControl<StackPanel>("Keyboard")!;
         Button FirstKey() => (Button)((StackPanel)keyboard.Children[0]).Children[0];
         string original = Keymap.Create().Keys[0].Name;
-        void Edit(string action)
+        void Edit(string action, bool apply = true)
         {
-            window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            Dispatcher.UIThread.Post(() =>
             {
-                var dialog = app.Windows.OfType<BindingDialog>().Single();
-                ((Expander)dialog.FindName("NativeEditor")).IsExpanded = true;
+                var dialog = window.OwnedWindows.OfType<BindingDialog>().Single();
+                dialog.FindControl<Expander>("NativeEditor")!.IsExpanded = true;
                 dialog.UpdateLayout();
-                var input = (TextBox)dialog.FindName("ActionBox");
+                var input = dialog.FindControl<TextBox>("ActionBox")!;
                 input.Text = action;
-                input.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(input),
-                    Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                Children<Button>(dialog).Single(button => apply ? button.IsDefault : button.IsCancel)
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             });
-            FirstKey().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            SelectAndEdit(window, FirstKey());
         }
+        Edit("tab", apply: false);
+        Require(window.OwnedWindows.Count == 0 && !window.Title!.Contains('*') &&
+            ToolTip.GetTip(FirstKey()) as string == $"{original} \u2192 {original}", "Cancel changed the selected binding.");
         Edit("esc");
-        Require(window.Title.Contains('*') && FirstKey().ToolTip.ToString() == $"{original} → esc", "Binding was not applied in the editor.");
+        Require(window.Title!.Contains('*') && ToolTip.GetTip(FirstKey()) as string == $"{original} → esc", "Binding was not applied in the editor.");
         Edit(original);
-        Require(!window.Title.Contains('*'), "Restoring the binding did not clear the dirty state.");
+        Require(!window.Title!.Contains('*'), "Restoring the binding did not clear the dirty state.");
         CheckPickers(window);
         CheckWorkspaceWindow(window, startup, folder);
         window.Close();
-        app.Shutdown();
+        Dispatcher.UIThread.RunJobs();
         Directory.Delete(folder, recursive: true);
     }
 }

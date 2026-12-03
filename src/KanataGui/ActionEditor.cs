@@ -1,5 +1,7 @@
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Layout;
+using Avalonia.Controls;
 using KanataGui.Core;
 
 namespace KanataGui;
@@ -24,9 +26,12 @@ internal sealed partial class ActionEditor : EditorDialog
         foreach (string type in types)
         {
             var tab = new RadioButton { Content = type, IsChecked = type == current, GroupName = group,
-                Style = (Style)FindResource(ToolBar.ToggleButtonStyleKey), Padding = new Thickness(9,5,9,5) };
+                Padding = new Thickness(9,5,9,5) };
             Modes.Children.Add(tab);
-            tab.Checked += (_, _) => Build(type, type == current ? parts : [], type == current);
+            tab.IsCheckedChanged += (_, _) =>
+            {
+                if (tab.IsChecked == true) Build(type, type == current ? parts : [], type == current);
+            };
         }
         Build(current, parts, true);
     }
@@ -134,18 +139,18 @@ internal sealed partial class ActionEditor : EditorDialog
             var available = aliases.TakeWhile(a => a.Name != BeforeAlias).Select(a => a.Name);
             // An existing reference may resolve through a sibling include.
             if (value.StartsWith('@') && aliases.All(a => a.Name != value[1..])) available = available.Append(value[1..]);
-            var names = available.Where(n => n.Contains(search.Text, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var names = available.Where(n => n.Contains(search.Text ?? "", StringComparison.OrdinalIgnoreCase)).ToArray();
             list.ItemsSource = names;
             if (names.Contains(current)) list.SelectedItem = current;
-            else if (current == null || search.Text.Length > 0) list.SelectedItem = names.FirstOrDefault();
+            else if (current == null || (search.Text ?? "").Length > 0) list.SelectedItem = names.FirstOrDefault();
         }
         Populate();
         list.SelectionChanged += (_, _) => Refresh();
         search.TextChanged += (_, _) => { current = list.SelectedItem as string; Populate(); Refresh(); };
-        Command(Body, "Create alias…", () =>
+        Command(Body, "Create alias…", async () =>
         {
-            var dialog = new AliasEditor(Document, null, BeforeAlias) { Owner = this };
-            if (dialog.ShowDialog() != true) return;
+            var dialog = new AliasEditor(Document, null, BeforeAlias);
+            if (await dialog.ShowDialog<bool>(this) != true) return;
             Document = dialog.Document;
             search.Clear();
             current = dialog.AliasName;
@@ -161,7 +166,7 @@ internal sealed partial class ActionEditor : EditorDialog
         var text = new TextBox { Text = NativeAction.ReadUnicodeText(value) ?? "", Padding = new Thickness(6) };
         Body.Children.Add(text);
         text.TextChanged += (_, _) => Refresh();
-        return () => NativeAction.UnicodeText(text.Text);
+        return () => NativeAction.UnicodeText(text.Text ?? "");
     }
 
     private Func<string> Special(string[] p, string value)
@@ -224,7 +229,7 @@ internal sealed partial class ActionEditor : EditorDialog
         bool custom = p.Length == 4;
         var detail = new StackPanel();
         var mode = Segment(options, "Keys", ["Standard", "Custom"], custom ? "Custom" : "Standard",
-            value => detail.Visibility = value == "Custom" ? Visibility.Visible : Visibility.Collapsed);
+            value => detail.IsVisible = value == "Custom");
         var toggle = Segment(options, "Press again", ["Extend timeout", "End Caps Word"],
             p.FirstOrDefault()?.EndsWith("-toggle") == true ? "End Caps Word" : "Extend timeout");
         options.Children.Add(detail);
@@ -236,7 +241,7 @@ internal sealed partial class ActionEditor : EditorDialog
         var extra = new KeyPicker(Document, custom ? NativeAction.Parts(p[3]) :
             "0 1 2 3 4 5 6 7 8 9 kp0 kp1 kp2 kp3 kp4 kp5 kp6 kp7 kp8 kp9 bspc del up down left rght".Split(), true, Refresh);
         detail.Children.Add(extra);
-        detail.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+        detail.IsVisible = custom;
         return () =>
         {
             string name = mode() == "Custom" ? "caps-word-custom" : "caps-word";
@@ -250,7 +255,7 @@ internal sealed partial class ActionEditor : EditorDialog
     {
         var exceptions = new StackPanel();
         string initial = p.FirstOrDefault() ?? TapModes[0];
-        void ShowKeys(string selected) => exceptions.Visibility = selected == TapModes[3] ? Visibility.Visible : Visibility.Collapsed;
+        void ShowKeys(string selected) => exceptions.IsVisible = selected == TapModes[3];
         var mode = Segment(Body, "Tap-hold algorithm", TapModes, initial, ShowKeys);
         var tapTime = Number(Body, "Tap timeout (ms)", p.ElementAtOrDefault(1) ?? "200");
         var holdTime = Number(Body, "Hold timeout (ms)", p.ElementAtOrDefault(2) ?? "200");

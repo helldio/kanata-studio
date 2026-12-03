@@ -1,11 +1,12 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using Microsoft.Win32;
+using Avalonia;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Controls;
 
 namespace KanataGui;
 
-internal sealed class LoginDialog : Window
+internal sealed class LoginDialog : StudioDialog
 {
     public string? Binary { get; private set; }
     private bool _saving;
@@ -21,29 +22,36 @@ internal sealed class LoginDialog : Window
         var status = startup.Inspect();
         profile ??= status.Owned ? status.Target?.Profile : null;
         var active = new CheckBox { Content = "Start Kanata automatically on user login",
-            IsChecked = status.Owned, FontWeight = FontWeights.SemiBold };
+            IsChecked = status.Owned, FontWeight = FontWeight.SemiBold };
         panel.Children.Add(active);
         var feedback = new TextBlock { Text = $"{status.State}  ·  {status.Detail}", TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0,8,0,12) };
         panel.Children.Add(feedback);
-        panel.Children.Add(new TextBlock { Text = "Saved profile", FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = "Saved profile", FontWeight = FontWeight.SemiBold });
         panel.Children.Add(new TextBlock { Text = profile ?? "Export a profile to bind it to login.", TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new Label { Content = "Silent Kanata binary", Padding = new Thickness(0,10,0,4) });
+        bool windows = OperatingSystem.IsWindows();
+        panel.Children.Add(new Label { Content = windows ? "Silent Kanata binary" : "Kanata binary", Padding = new Thickness(0,10,0,4) });
         var choices = new ComboBox();
-        var paths = LoginStartup.GuiBinaries().ToList();
+        var paths = windows ? LoginStartup.GuiBinaries().ToList() : new List<string>();
         Binary = status.Target?.Binary ?? preferred ?? paths.FirstOrDefault();
-        if (Binary != null && !paths.Contains(Binary, StringComparer.OrdinalIgnoreCase)) paths.Insert(0, Binary);
+        if (Binary != null && !paths.Contains(Binary, windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)) paths.Insert(0, Binary);
         foreach (var path in paths) choices.Items.Add(path);
         choices.SelectedItem = Binary;
         panel.Children.Add(choices);
         var buttons = new WrapPanel { Margin = new Thickness(0,12,0,0) };
         panel.Children.Add(buttons);
-        EditorDialog.Command(buttons, "Browse…", () =>
+        EditorDialog.Command(buttons, "Browse…", async () =>
         {
-            var browse = new OpenFileDialog { Title = "Select a silent Kanata GUI executable", Filter = "Executables (*.exe)|*.exe" };
-            if (browse.ShowDialog(this) != true) return;
-            if (!choices.Items.Contains(browse.FileName)) choices.Items.Add(browse.FileName);
-            choices.SelectedItem = browse.FileName;
+            try
+            {
+                string? path = await StudioFiles.BrowseEngineAsync(this, windows
+                    ? "Select a silent Kanata GUI executable" : "Select the Kanata executable");
+                if (path == null) return;
+                if (!windows) path = KanataRuntimeService.Current.ResolveSelectedExecutable(path);
+                if (!choices.Items.Contains(path)) choices.Items.Add(path);
+                choices.SelectedItem = path;
+            }
+            catch (Exception ex) { feedback.Text = ex.Message; }
         });
         var apply = new Button { Content = "_Apply", IsDefault = true };
         buttons.Children.Add(apply);
@@ -58,13 +66,13 @@ internal sealed class LoginDialog : Window
                 Binary = (string?)choices.SelectedItem;
                 if (active.IsChecked == true)
                 {
-                    if (profile == null || Binary == null) throw new IOException("Select a saved profile and a GUI executable.");
+                    if (profile == null || Binary == null) throw new IOException("Select a saved profile and a Kanata executable.");
                     feedback.Text = "Checking the saved profile…";
                     await startup.EnableAsync(Binary, profile);
                 }
                 else startup.Disable();
                 _saving = false;
-                DialogResult = true;
+                Close(true);
             }
             catch (Exception ex) { feedback.Text = ex.Message; }
             finally { _saving = false; panel.IsEnabled = true; }

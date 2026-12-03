@@ -1,9 +1,10 @@
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Interactivity;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
 using KanataGui.Core;
 
 namespace KanataGui.Checks;
@@ -62,13 +63,13 @@ internal static partial class Program
 
     private static void PumpUntil(Func<bool> condition)
     {
+        if (condition()) return;
         var timeout = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (timeout.Elapsed > TimeSpan.FromSeconds(12)) throw new TimeoutException("Window state did not update.");
-            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-            Thread.Sleep(10);
-        }
+        var frame = new DispatcherFrame();
+        using (DispatcherTimer.Run(() => frame.Continue = !condition() && timeout.Elapsed < TimeSpan.FromSeconds(12),
+                   TimeSpan.FromMilliseconds(10)))
+            Dispatcher.UIThread.PushFrame(frame);
+        if (!condition()) throw new TimeoutException("Window state did not update.");
     }
 
     private static void CheckWorkspaceWindow(MainWindow window, LoginStartup startup, string folder)
@@ -79,63 +80,63 @@ internal static partial class Program
         string path = Path.Combine(folder, "window profile.kbd");
         File.WriteAllText(path, doc.Text);
         window.ShowDocument(doc, path);
-        var preset = (ComboBox)window.FindName("Preset");
+        var preset = window.FindControl<ComboBox>("Preset")!;
         foreach (int index in Enumerable.Range(0, 4))
         {
             preset.SelectedIndex = index;
-            var caps = Children<Button>((StackPanel)window.FindName("Keyboard")).ToArray();
-            Require(caps.Length == 2 && caps.Select(b => (int)b.Tag).Order().SequenceEqual([0,1]), "Preset lost a physical key.");
+            var caps = Children<Button>(window.FindControl<StackPanel>("Keyboard")!).ToArray();
+            Require(caps.Length == 2 && caps.Select(b => (int)b.Tag!).Order().SequenceEqual([0,1]), "Preset lost a physical key.");
         }
-        Require(!window.Title.Contains('*') && !ApplicationCommands.Save.CanExecute(null, window), "A view change dirtied the profile.");
-        var cap = Children<Button>((StackPanel)window.FindName("Keyboard")).First(b => (int)b.Tag == 1);
-        window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        Require(!window.Title!.Contains('*') && !window.FindControl<Button>("SaveButton")!.IsEnabled, "A view change dirtied the profile.");
+        var cap = Children<Button>(window.FindControl<StackPanel>("Keyboard")!).First(b => (int)b.Tag! == 1);
+        Dispatcher.UIThread.Post(() =>
         {
-            var dialog = Application.Current.Windows.OfType<BindingDialog>().Single();
-            ((TextBox)dialog.FindName("ActionBox")).Text = "tab";
+            var dialog = window.OwnedWindows.OfType<BindingDialog>().Single();
+            dialog.FindControl<TextBox>("ActionBox")!.Text = "tab";
             Children<Button>(dialog).Single(b => b.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         });
-        cap.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Require(ApplicationCommands.Save.CanExecute(null, window) && ((Border)window.FindName("DirtyBadge")).IsVisible,
+        SelectAndEdit(window, cap);
+        Require(window.FindControl<Button>("SaveButton")!.IsEnabled && window.FindControl<Border>("DirtyBadge")!.IsVisible,
             "Editing a key did not enable Save.");
-        ApplicationCommands.Save.Execute(null, window);
-        PumpUntil(() => !window.Title.Contains('*'));
+        Click(window.FindControl<Button>("SaveButton")!);
+        PumpUntil(() => !window.Title!.Contains('*'));
         doc = ProfileFiles.Open(path);
         Require(doc.Binding(0, 1) == "tab" && doc.Keys[1].Name == "b", "The Save command wrote the wrong source position.");
         var fixture = doc.AddAlias("dance", "(tap-dance 180 (a b))").Assign(0, 0, "(macro a b)")
             .Assign(0, 1, "(fork a b (lsft))");
         foreach (var group in new[] { DefinitionGroup.TapDance, DefinitionGroup.Macros, DefinitionGroup.Overrides })
         {
-            var library = new ProfileEditors(fixture, group) { Owner = window };
-            library.Show();
+            var library = new ProfileEditors(fixture, group);
+            library.Show(window);
             library.UpdateLayout();
             Require(Children<ListBox>(library).Single().Items.Count == 1, $"{group} did not locate its definition.");
             library.Close();
         }
 
-        string binary = Path.Combine(AppContext.BaseDirectory, "KanataGui.Checks.exe");
-        var runtime = new MainWindow(startup, binary) { ShowActivated = false, ShowInTaskbar = false };
+        string binary = ProbeExecutable;
+        var runtime = new MainWindow(startup, binary, new ProbeKanataRuntime()) { ShowActivated = false, ShowInTaskbar = false };
         runtime.ShowDocument(doc, path);
         runtime.Show();
         File.WriteAllText(Path.Combine(folder, "expected.txt"), doc.Text);
-        var run = (Button)runtime.FindName("RunButton");
-        var stop = (Button)runtime.FindName("StopButton");
-        var badge = (TextBlock)runtime.FindName("RunStatus");
-        var log = (TextBox)runtime.FindName("LogText");
+        var run = runtime.FindControl<Button>("RunButton")!;
+        var stop = runtime.FindControl<Button>("StopButton")!;
+        var badge = runtime.FindControl<TextBlock>("RunStatus")!;
+        var log = runtime.FindControl<TextBox>("LogText")!;
         run.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        PumpUntil(() => badge.Text == "Running" && log.Text.Contains("probe is running"));
-        Require(stop.IsEnabled && !run.IsEnabled && ((TextBlock)runtime.FindName("EngineName")).Text == Path.GetFileName(binary),
+        PumpUntil(() => badge.Text == "Running" && log.Text!.Contains("probe is running"));
+        Require(stop.IsEnabled && !run.IsEnabled && runtime.FindControl<TextBlock>("EngineName")!.Text == Path.GetFileName(binary),
             "Owned process metadata or runtime controls are stale.");
         runtime.ShowDocument(Keymap.Create(), null);
-        Require(((TextBlock)runtime.FindName("LoadedPath")).Text.Contains(path) && ((Button)runtime.FindName("RestartButton")).IsEnabled,
+        Require(runtime.FindControl<TextBlock>("LoadedPath")!.Text!.Contains(path) && runtime.FindControl<Button>("RestartButton")!.IsEnabled,
             "Switching documents lost the running profile or pending restart.");
-        ((Button)runtime.FindName("RestartButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        PumpUntil(() => log.Text.Contains("Restart failed"));
+        runtime.FindControl<Button>("RestartButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        PumpUntil(() => log.Text!.Contains("Restart failed"));
         Require(badge.Text == "Running" && stop.IsEnabled, "A failed restart hid the previous running session.");
         stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         PumpUntil(() => badge.Text == "Stopped");
         run.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         PumpUntil(() => badge.Text == "Error");
-        Require(((Expander)runtime.FindName("LogDrawer")).IsExpanded && log.Text.Contains("validation exited with code"),
+        Require(runtime.FindControl<Expander>("LogDrawer")!.IsExpanded && log.Text!.Contains("validation exited with code"),
             "Failed validation did not surface in the log drawer.");
         runtime.Close();
         Console.WriteLine("Layer dialogs, field-preserving Save, visual layouts, live output, rejected restart and process error feedback passed.");
@@ -144,34 +145,34 @@ internal static partial class Program
     private static void CheckLayerBar(MainWindow window)
     {
         window.ShowDocument(Keymap.Parse("(defsrc a)(deflayer base (layer-toggle nav))(deflayer nav tab)"), null);
-        var layers = (ComboBox)window.FindName("Layers");
+        var layers = window.FindControl<ComboBox>("Layers")!;
         void Use(string operation, Action<AddLayerDialog> configure)
         {
-            window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            Dispatcher.UIThread.Post(() =>
             {
-                var dialog = Application.Current.Windows.OfType<AddLayerDialog>().Single();
+                var dialog = window.OwnedWindows.OfType<AddLayerDialog>().Single();
                 configure(dialog);
-                ((Button)dialog.FindName("ApplyButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                dialog.FindControl<Button>("ApplyButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             });
-            Children<Button>(window).Single(b => b.Tag as string == operation).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(Children<Button>(window).Single(b => b.Tag as string == operation));
         }
         Use("Add", d =>
         {
-            ((TextBox)d.FindName("LayerName")).Text = "symbols";
-            ((ComboBox)d.FindName("TemplateChoice")).SelectedIndex = 1;
+            d.FindControl<TextBox>("LayerName")!.Text = "symbols";
+            d.FindControl<ComboBox>("TemplateChoice")!.SelectedIndex = 1;
         });
         Require(layers.SelectedItem as string == "symbols", "Template creation lost the selected layer.");
-        Use("Duplicate", d => ((TextBox)d.FindName("LayerName")).Text = "copy");
-        Use("Rename", d => ((TextBox)d.FindName("LayerName")).Text = "numbers");
+        Use("Duplicate", d => d.FindControl<TextBox>("LayerName")!.Text = "copy");
+        Use("Rename", d => d.FindControl<TextBox>("LayerName")!.Text = "numbers");
         layers.SelectedItem = "nav";
         Use("Delete", d =>
         {
-            Require(((TextBlock)d.FindName("Prompt")).Text.Contains("3 reference"), "Layer confirmation missed the copied references.");
-            ((ComboBox)d.FindName("TemplateChoice")).SelectedItem = "numbers";
+            Require(d.FindControl<TextBlock>("Prompt")!.Text!.Contains("3 reference"), "Layer confirmation missed the copied references.");
+            d.FindControl<ComboBox>("TemplateChoice")!.SelectedItem = "numbers";
         });
         layers.SelectedItem = "base";
-        var cap = Children<Button>((StackPanel)window.FindName("Keyboard")).Single();
-        Require(!layers.Items.Contains("nav") && cap.ToolTip.ToString() == "a → (layer-toggle numbers)",
+        var cap = Children<Button>(window.FindControl<StackPanel>("Keyboard")!).Single();
+        Require(!layers.Items.Contains("nav") && ToolTip.GetTip(cap) as string == "a → (layer-toggle numbers)",
             "Deleting the layer did not redirect the visible binding.");
     }
 }

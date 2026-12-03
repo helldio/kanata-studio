@@ -1,8 +1,10 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Interactivity;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using System.Xml.Linq;
 using KanataGui.Core;
 
@@ -97,7 +99,7 @@ internal static partial class Program
             string next = Path.Combine(folder, "next profile.kbd");
             File.WriteAllText(profile, Keymap.Create().Text);
             File.WriteAllText(next, Keymap.Create().Text);
-            foreach (var platform in Enum.GetValues<LoginPlatform>())
+            foreach (var platform in Enum.GetValues<LoginPlatform>().Where(p => p != LoginPlatform.Windows || OperatingSystem.IsWindows()))
             {
                 var startup = new LoginStartup(platform, folder);
                 string bin = platform == LoginPlatform.Windows ? LoginStartup.Companion(engine, gui: true) ??
@@ -134,61 +136,56 @@ internal static partial class Program
                 Require(!File.Exists(startup.EntryPath) && File.Exists(profile), "Disabling startup removed an unrelated file.");
                 File.WriteAllText(next, Keymap.Create().Text);
             }
-            Console.WriteLine("Windows shortcut, XDG entry and LaunchAgent installed, updated, inspected and removed in a temporary folder.");
+            Console.WriteLine("Supported login entries installed, updated, inspected and removed in a temporary folder.");
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
 
-    private static IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match) yield return match;
-            foreach (var nested in Children<T>(child)) yield return nested;
-        }
-    }
+    private static IEnumerable<T> Children<T>(StyledElement root) where T : StyledElement =>
+        root.GetLogicalDescendants().OfType<T>();
 
     private static void CheckPickers(Window owner)
     {
         var doc = Keymap.Create().AddLayer("nav").AddAlias("copy", "C-c");
         foreach (var action in AdvancedActions())
         {
-            var picker = new ActionEditor(doc, action) { Owner = owner, ShowActivated = false };
+            var picker = new ActionEditor(doc, action) { ShowActivated = false };
             Require(picker.Result == action, $"Opening the picker rewrote {action} as {picker.Result}.");
             picker.Close();
         }
-        var editor = new ActionEditor(doc, "a") { Owner = owner };
-        editor.Show();
+        var editor = new ActionEditor(doc, "a");
+        editor.Show(owner);
         editor.UpdateLayout();
         var key = Children<ToggleButton>(editor).First(b => (b.Content as string) == "tab");
-        key.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        key.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         var ctrl = Children<ToggleButton>(editor).Single(b => b.Tag == null && (b.Content as string) == "LCtrl");
         ctrl.IsChecked = true;
-        ctrl.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        ctrl.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(editor.Result == "C-tab", "Visual key and modifier pills did not update the preview.");
         foreach (string type in new[] { "Layer", "Alias", "Unicode", "Special", "Tap-hold", "Tap-dance", "Macro", "Fork", "Switch" })
         {
-            Children<RadioButton>(editor).Single(b => (string)b.Content == type).IsChecked = true;
+            Children<RadioButton>(editor).Single(b => b.Content as string == type).IsChecked = true;
             editor.UpdateLayout();
         }
         editor.Close();
-        var tap = new ActionEditor(doc, "(tap-hold-release-keys 180 #| hold |# 220 a @copy (s d))") { Owner = owner };
-        tap.Show();
+        var tap = new ActionEditor(doc, "(tap-hold-release-keys 180 #| hold |# 220 a @copy (s d))");
+        tap.Show(owner);
         tap.UpdateLayout();
         var time = Children<TextBox>(tap).Single(t => t.Text == "220");
         time.Text = "0";
+        Dispatcher.UIThread.RunJobs();
         Require(tap.Result == "" && !Children<Button>(tap).Single(b => b.IsDefault).IsEnabled, "Invalid hold timeout allowed Apply.");
         time.Text = "240";
+        Dispatcher.UIThread.RunJobs();
         Require(tap.Result == "(tap-hold-release-keys 180 #| hold |# 240 a @copy (s d))", "Timeout edit lost comments or actions.");
         tap.Close();
-        var combo = new ChordEditor(doc, null) { Owner = owner };
-        combo.Show();
+        var combo = new ChordEditor(doc, null);
+        combo.Show(owner);
         combo.UpdateLayout();
         foreach (var name in new[] { "a", "s" })
-            Children<ToggleButton>(combo).First(b => b.Tag as string == name).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Children<ToggleButton>(combo).First(b => b.Tag as string == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Require(combo.Result == "(defchordsv2\n  (a s) esc 40 first-release ()\n)", "Combo controls and preview disagreed.");
         combo.Close();
-        Console.WriteLine("WPF pickers hydrated native actions and generated a shortcut from key clicks.");
+        Console.WriteLine("Avalonia pickers hydrated native actions and generated a shortcut from key clicks.");
     }
 }

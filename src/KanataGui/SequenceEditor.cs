@@ -1,7 +1,7 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Layout;
+using Avalonia.Controls;
+using Avalonia.Input;
 using KanataGui.Core;
 
 namespace KanataGui;
@@ -18,15 +18,14 @@ internal sealed partial class ActionEditor
         Label(Body, macro ? "Macro timeline" : "Actions by tap count");
         var rows = new StackPanel();
         Body.Children.Add(rows);
-        void Edit(int index, MacroStep step)
+        async Task EditAsync(int index, MacroStep step)
         {
             EditorDialog dialog = step.Kind switch
             {
                 "Delay" or "Text" => new StepEditor(Document, step.Kind, step.Value),
                 _ => new ActionEditor(Document, step.Value, BeforeAlias, shortcutOnly: macro)
             };
-            dialog.Owner = this;
-            if (dialog.ShowDialog() != true) return;
+            if (await dialog.ShowDialog<bool>(this) != true) return;
             Document = dialog.Document;
             var edited = step with { Value = dialog is StepEditor detail ? detail.Value : dialog.Result };
             if (index == steps.Count) steps.Add(edited);
@@ -40,6 +39,7 @@ internal sealed partial class ActionEditor
             steps.Insert(to, item);
             Render();
         }
+        var stepFormat = DataFormat.CreateStringApplicationFormat("KanataStudioMacroStep");
         void Render()
         {
             rows.Children.Clear();
@@ -47,18 +47,27 @@ internal sealed partial class ActionEditor
             {
                 int index = i;
                 var step = steps[i];
-                var row = new DockPanel { Margin = new Thickness(0,3,0,3), AllowDrop = true, Background = (Brush)FindResource("Panel") };
+                var row = new DockPanel { Margin = new Thickness(0,3,0,3), Background = StudioTheme.Brush("Panel") };
                 rows.Children.Add(row);
-                var handle = new Label { Content = "⠿", Cursor = Cursors.SizeAll, ToolTip = "Drag to reorder" };
-                handle.MouseMove += (_, e) =>
+                var handle = new TextBlock { Text = "⠿", Padding = new Thickness(5),
+                    Cursor = new Cursor(StandardCursorType.SizeAll) };
+                ToolTip.SetTip(handle, "Drag to reorder");
+                handle.PointerPressed += async (_, e) =>
                 {
-                    if (e.LeftButton == MouseButtonState.Pressed)
-                        DragDrop.DoDragDrop(handle, new DataObject("KanataStep", index), DragDropEffects.Move);
+                    if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+                    var data = new DataTransfer();
+                    data.Add(DataTransferItem.Create(stepFormat, index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                    await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Move);
                 };
-                row.Drop += (_, e) =>
+                DragDrop.SetAllowDrop(row, true);
+                row.AddHandler(DragDrop.DragOverEvent, (_, e) =>
                 {
-                    if (e.Data.GetData("KanataStep") is int from && from >= 0 && from < steps.Count) Move(from, index);
-                };
+                    e.DragEffects = e.DataTransfer.Contains(stepFormat) ? DragDropEffects.Move : DragDropEffects.None;
+                });
+                row.AddHandler(DragDrop.DropEvent, (_, e) =>
+                {
+                    if (int.TryParse(e.DataTransfer.TryGetValue(stepFormat), out int from) && from >= 0 && from < steps.Count) Move(from, index);
+                });
                 row.Children.Add(handle);
                 var buttons = new WrapPanel();
                 DockPanel.SetDock(buttons, Dock.Right);
@@ -67,7 +76,7 @@ internal sealed partial class ActionEditor
                 Command(buttons, "↓", () => Move(index, index + 1)).IsEnabled = index + 1 < steps.Count;
                 Command(buttons, "Remove", () => { steps.RemoveAt(index); Render(); });
                 string label = macro ? step.Kind : $"Tap {i + 1}";
-                var edit = Command(row, $"{label}  ·  {step.Value}", () => Edit(index, step));
+                var edit = Command(row, $"{label}  ·  {step.Value}", async () => await EditAsync(index, step));
                 edit.HorizontalContentAlignment = HorizontalAlignment.Left;
                 edit.IsEnabled = step.Kind != "Native step";
             }
@@ -77,11 +86,11 @@ internal sealed partial class ActionEditor
         Body.Children.Add(bar);
         if (macro)
         {
-            Command(bar, "Add key / shortcut…", () => Edit(steps.Count, new MacroStep("Key", "a")));
-            Command(bar, "Add Unicode text…", () => Edit(steps.Count, new MacroStep("Text", "")));
-            Command(bar, "Add delay…", () => Edit(steps.Count, new MacroStep("Delay", "40")));
+            Command(bar, "Add key / shortcut…", async () => await EditAsync(steps.Count, new MacroStep("Key", "a")));
+            Command(bar, "Add Unicode text…", async () => await EditAsync(steps.Count, new MacroStep("Text", "")));
+            Command(bar, "Add delay…", async () => await EditAsync(steps.Count, new MacroStep("Delay", "40")));
         }
-        else Command(bar, "Add tap action…", () => Edit(steps.Count, new MacroStep("Action", "a")));
+        else Command(bar, "Add tap action…", async () => await EditAsync(steps.Count, new MacroStep("Action", "a")));
         Render();
         return () =>
         {
@@ -108,9 +117,9 @@ internal sealed partial class ActionEditor
                 Label(Body, "Unicode text");
                 var text = new TextBox { Text = initial, Padding = new Thickness(5) };
                 Body.Children.Add(text);
-                _value = () => text.Text;
+                _value = () => text.Text ?? "";
                 text.TextChanged += (_, _) => Refresh();
-                Generate(() => string.Join(" ", NativeAction.UnicodeSteps(text.Text)));
+                Generate(() => string.Join(" ", NativeAction.UnicodeSteps(text.Text ?? "")));
             }
         }
     }
@@ -124,10 +133,10 @@ internal sealed partial class ActionEditor
         Label(Body, "Rules run from top to bottom");
         var rows = new StackPanel();
         Body.Children.Add(rows);
-        void Edit(int index, string condition, string action, string control)
+        async Task EditAsync(int index, string condition, string action, string control)
         {
-            var dialog = new RuleEditor(Document, condition, action, control, BeforeAlias) { Owner = this };
-            if (dialog.ShowDialog() != true) return;
+            var dialog = new RuleEditor(Document, condition, action, control, BeforeAlias);
+            if (await dialog.ShowDialog<bool>(this) != true) return;
             Document = dialog.Document;
             var rule = (dialog.Condition(), dialog.Output(), dialog.Control());
             if (index == rules.Count) rules.Add(rule);
@@ -143,13 +152,13 @@ internal sealed partial class ActionEditor
                 var (condition, action, control) = rules[i];
                 var row = new WrapPanel { Margin = new Thickness(0,3,0,3) };
                 rows.Children.Add(row);
-                Command(row, $"If {condition} → {action} · {control}", () => Edit(index, condition, action, control));
+                Command(row, $"If {condition} → {action} · {control}", async () => await EditAsync(index, condition, action, control));
                 Command(row, "↑", () => { (rules[index], rules[index - 1]) = (rules[index - 1], rules[index]); Render(); }).IsEnabled = index > 0;
                 Command(row, "Remove", () => { rules.RemoveAt(index); Render(); });
             }
             Refresh();
         }
-        Command(Body, "Add rule…", () => Edit(rules.Count, "(lsft)", "a", "break"));
+        Command(Body, "Add rule…", async () => await EditAsync(rules.Count, "(lsft)", "a", "break"));
         var details = new StackPanel();
         bool useDefault = hasDefault || p.Length == 0;
         var enabled = new CheckBox { Content = "Use a default action", IsChecked = useDefault, Margin = new Thickness(0,12,0,0) };

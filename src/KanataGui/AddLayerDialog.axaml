@@ -1,16 +1,16 @@
-<Window x:Class="KanataGui.AddLayerDialog"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<local:StudioDialog xmlns:local="using:KanataGui" x:Class="KanataGui.AddLayerDialog"
+    xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Add layer" Width="410" SizeToContent="Height" ResizeMode="NoResize"
+    Title="Add layer" Width="410" SizeToContent="Height" CanResize="False"
     WindowStartupLocation="CenterOwner">
     <StackPanel Margin="20">
-        <TextBlock x:Name="Prompt" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="Collapsed"/>
+        <TextBlock x:Name="Prompt" TextWrapping="Wrap" Margin="0,0,0,10" IsVisible="False"/>
         <StackPanel x:Name="NameField">
-            <Label Content="Layer _name" Target="{Binding ElementName=LayerName}" Padding="0,0,0,5"/>
+            <Label Content="Layer _name" Padding="0,0,0,5"/>
             <TextBox x:Name="LayerName" Padding="6"/>
         </StackPanel>
         <StackPanel x:Name="TemplateField" Margin="0,8,0,0">
-            <Label x:Name="TemplateLabel" Content="Initial bindings" Target="{Binding ElementName=TemplateChoice}"/>
+            <Label x:Name="TemplateLabel" Content="Initial bindings"/>
             <ComboBox x:Name="TemplateChoice"/>
         </StackPanel>
         <TextBlock x:Name="Error" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -19,4 +19,4 @@
             <Button Content="Cancel" IsCancel="True"/>
         </StackPanel>
     </StackPanel>
-</Window>
+</local:StudioDialog>

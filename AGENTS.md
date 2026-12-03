@@ -1,13 +1,13 @@
 # Contributing to Kanata Studio
 
-Build the solution with the .NET 10 SDK on Windows. Keep code, interface copy, documentation, and Git history in English. Use the native Kanata configuration as the document format. Preserve user-authored sections, comments, and spacing outside an explicit edit.
+Build the solution with the .NET 10 SDK on Windows or Linux. Keep code, interface copy, documentation, and Git history in English. Use the native Kanata configuration as the document format. Preserve user-authored sections, comments, and spacing outside an explicit edit.
 
 For a resumed session, read `HANDOFF.md` for the verified baseline, original requirements, and acceptance checks. Compare its snapshot with the current working tree before choosing the next incomplete milestone. Use `README.md` for the public build and validation commands.
 
 ## Project boundaries
 
 - Keep document parsing, keyboard geometry, and configuration edits in `src/KanataGui.Core`. This project must build without Windows APIs.
-- Put WPF views, process ownership, executable discovery, and per-user logon integration in `src/KanataGui`.
+- Put Avalonia views, runtime services, and per-user logon integration in `src/KanataGui`. Keep platform-specific launch behavior behind `IKanataRuntimeService`.
 - Keep repeatable checks in `tests/KanataGui.Checks`. Exercise the same document and runtime code used by the editor. Use a temporary directory for profiles and shortcuts.
 - Use framework APIs where practical. Introduce a dependency only when its benefit justifies distributing and maintaining it.
 

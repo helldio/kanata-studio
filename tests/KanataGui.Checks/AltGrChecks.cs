@@ -1,8 +1,9 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Interactivity;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
 using KanataGui;
 using KanataGui.Core;
 
@@ -59,37 +60,38 @@ internal static partial class Program
 
         void EditBinding(string action)
         {
-            window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            Dispatcher.UIThread.Post(() =>
             {
-                var dialog = Application.Current.Windows.OfType<BindingDialog>().Single();
-                ((TextBox)dialog.FindName("ActionBox")).Text = action;
+                var dialog = window.OwnedWindows.OfType<BindingDialog>().Single();
+                dialog.FindControl<TextBox>("ActionBox")!.Text = action;
                 Children<Button>(dialog).Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             });
-            Children<Button>((StackPanel)window.FindName("Keyboard")).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            SelectAndEdit(window, Children<Button>(window.FindControl<StackPanel>("Keyboard")!).Single());
         }
 
         void ChangeSetting(int expected, int choice)
         {
-            var gear = (Button)window.FindName("SettingsButton");
+            var gear = window.FindControl<Button>("SettingsButton")!;
             gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Require(gear.ContextMenu.IsOpen, "The gear did not open the Settings menu.");
-            var item = gear.ContextMenu.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, "Profile Settings…"));
-            gear.ContextMenu.IsOpen = false;
-            window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            Require(gear.ContextMenu!.IsOpen, "The gear did not open the Settings menu.");
+            var item = gear.ContextMenu!.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, "Profile Settings…"));
+            gear.ContextMenu!.Close();
+            Dispatcher.UIThread.Post(() =>
             {
-                var dialog = Application.Current.Windows.OfType<ProfileSettingsDialog>().Single();
+                var dialog = window.OwnedWindows.OfType<ProfileSettingsDialog>().Single();
                 var selector = Children<ComboBox>(dialog).Single();
                 Require(selector.Items.Count == 3 && selector.SelectedIndex == expected, "Settings did not show the saved AltGr mode.");
                 selector.SelectedIndex = choice;
                 Children<Button>(dialog).Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             });
             item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
         }
 
         Keymap Save()
         {
-            ApplicationCommands.Save.Execute(null, window);
-            PumpUntil(() => !window.Title.Contains('*'));
+            Click(window.FindControl<Button>("SaveButton")!);
+            PumpUntil(() => !window.Title!.Contains('*'));
             return ProfileFiles.Open(path);
         }
 
@@ -98,7 +100,7 @@ internal static partial class Program
         EditBinding("_");
         Require(Save().WindowsAltGr == null, "A transparent binding enabled AltGr handling.");
         EditBinding("bspc");
-        Require(((TextBlock)window.FindName("Status")).Text.Contains("Enabled windows-altgr cancel-lctl-press"),
+        Require(window.FindControl<TextBlock>("Status")!.Text!.Contains("Enabled windows-altgr cancel-lctl-press"),
             "Remapping AltGr did not report the automatic setting.");
         Require(Save().WindowsAltGr == Keymap.CancelLctlPress, "Remapping AltGr did not enable the recommended mode.");
 
@@ -110,6 +112,6 @@ internal static partial class Program
         window.ShowDocument(saved, path);
         ChangeSetting(expected: 2, choice: 0);
         Require(Save().WindowsAltGr == null, "The default Settings option did not remove the directive.");
-        Console.WriteLine("AltGr remaps, settings selection, and Save passed in the WPF editor.");
+        Console.WriteLine("AltGr remaps, settings selection, and Save passed in the Avalonia editor.");
     }
 }

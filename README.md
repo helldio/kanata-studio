@@ -1,25 +1,25 @@
 # Kanata Studio
 
-Kanata Studio is a Windows desktop editor for native Kanata keyboard profiles. Pick keys, compose actions, and edit aliases and combos visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](HANDOFF.md)
+Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and combos visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](HANDOFF.md)
 
 ## Build and run
 
-Use Windows, the .NET 10 SDK with Windows Desktop support, and a Kanata TTY executable. Development was verified with SDK 10.0.204 and Kanata 1.12.0 for Windows x64 (winIOv2). The solution uses framework references only. [Kanata releases](https://github.com/jtroo/kanata/releases)
+Install the .NET 10 SDK and a Kanata TTY executable for your operating system. On Linux, use an X11 session or a Wayland session with XWayland enabled. Avalonia 11 uses the X11 backend in both cases. Debian-based systems need `libx11-6`, `libice6`, `libsm6`, and `libfontconfig1`. [Avalonia Linux guide](https://docs.avaloniaui.net/docs/platform-specific-guides/linux) · [Kanata releases](https://github.com/jtroo/kanata/releases)
 
-Run these PowerShell commands in the repository root.
+Run these commands from the repository root.
 
-```powershell
-dotnet build KanataGui.slnx -m:1
+```sh
+dotnet build KanataGui.slnx
 dotnet run --no-build --project src/KanataGui
 ```
 
-The single-worker option also works on the development host where the default parallel build exits early. For a release build, use `dotnet build KanataGui.slnx -c Release -m:1` and add `-c Release` to the run command.
+For a release build, add `-c Release` to both commands.
 
 ## Edit a keymap
 
 1. Start with the compact identity-mapped keyboard or use **Open…** to select a UTF-8 `.kbd` profile. **New** restores the identity template.
 2. Choose a layer, or click **+** and enter a name. Start with transparent keys (`_`) or copy bindings from an existing layer. To reach a layer named `nav` while typing, assign `(layer-while-held nav)` to a key on your base layer.
-3. Click a key, then **Choose action…**. Click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata preview** to inspect the result. Click **Apply** in the picker and again in the binding dialog. **Edit native expression** also supports Enter to apply and Shift+Enter for a line break. **Cancel** discards the dialog's draft.
+3. Select a key to see its current expression in the inspector below the keyboard. Click **Edit binding…** or double-click the key, then choose **Choose action…**. Click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata preview** to inspect the result. Click **Apply** in the picker and again in the binding dialog. **Edit native expression** also supports Enter to apply and Shift+Enter for a line break. **Cancel** discards the dialog's draft.
 4. An asterisk in the title and the **Unsaved edits** badge mark changes since the last open or save. **Save** (Ctrl+S) validates and writes the active file. The first save asks for a destination. **Export…** (Ctrl+Shift+S) chooses a destination and makes it the active profile. If another application changed the file on disk, direct save reports the conflict. Opening another profile, creating a new one, or closing the window prompts before discarding edits.
 
 ### Keyboard view and layers
@@ -36,11 +36,11 @@ The visual editor reads one nonempty top-level `defsrc` and positional `deflayer
 
 On Windows, assigning a new action to **RAlt / AltGr** automatically enables **Cancel LCtrl press** when the profile has no `windows-altgr` setting. This suppresses the extra Left Ctrl press Windows can generate on international layouts such as ABNT2. Studio reports the change below the keyboard.
 
-To change the setting, open the gear menu and choose **Profile Settings…**. Under **Windows AltGr Handling**, choose **Cancel LCtrl press**, **Add LCtrl release**, or **Default / Disabled**. The default removes the directive from `defcfg`. Click **Apply**, then **Save** to write the change to the profile or **Run** to use it in the current session. [Kanata AltGr configuration](https://jtroo.github.io/config.html#windows-only-windows-altgr)
+To change the setting, open **Settings** and choose **Profile Settings…**. Under **Windows AltGr Handling**, choose **Cancel LCtrl press**, **Add LCtrl release**, or **Default / Disabled**. The default removes the directive from `defcfg`. Click **Apply**, then **Save** to write the change to the profile or **Run** to use it in the current session. [Kanata AltGr configuration](https://jtroo.github.io/config.html#windows-only-windows-altgr)
 
 ## Advanced actions
 
-**Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. Choose an entry to edit it, or create a named action to assign to a key. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
+In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. Choose an entry to edit it, or create a named action to assign to a key. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
 
 | Picker | Controls |
 | --- | --- |
@@ -65,9 +65,11 @@ Click **Run** (F5) to activate your current edits, including changes you have ye
 
 Ctrl+F5 restarts when changes are pending. Shift+F5 stops the owned process. The status bar shows the session state, executable, source profile and loaded snapshot. It continues to identify the running session if you open another profile. Expand **Process log** for validation diagnostics and recent live process output. Errors open the drawer automatically. Kanata's physical emergency exit is **LCtrl + Space + Esc**.
 
+On Linux, **Run** and **Restart with edits** check that the current user can open `/dev/uinput` after validating the configuration. The process log reports a missing device or insufficient permissions. Configure device access for your account using the Kanata Linux setup instructions. Parser checks for Save and Export work without input-device access. [Kanata Linux installation](https://github.com/jtroo/kanata/releases/tag/v1.12.0#linux)
+
 ## Export and reopen
 
-The status area shows the parser executable for this session. Studio looks on `PATH` for `kanata_windows_tty_winIOv2_x64.exe`, then `kanata.exe`. Open the gear menu and choose **Select Kanata binary…** to change the executable.
+The status area shows the parser executable for this session. On Windows, Studio looks on `PATH` for `kanata_windows_tty_winIOv2_x64.exe`, then `kanata.exe`. On Linux, it looks for an executable `kanata` or a release binary name such as `kanata_linux_x64`. Open **Settings** and choose **Select Kanata binary…** to change the executable.
 
 Choose **Export…** and select a destination. The suggested filename is `kanata.kbd` for new profiles and the current filename for opened profiles. Confirm replacement if the file exists. Place any files referenced by relative includes at the corresponding paths under the destination directory. Studio writes a temporary sibling and runs Kanata there with `--check --no-wait --cfg`. A successful check moves the candidate to the chosen filename. Use **Open…** to reopen it.
 
@@ -75,11 +77,13 @@ If the parser rejects the candidate, the process log shows its exit code and dia
 
 ## Start Kanata at login
 
-**Windows.** Open or export a profile, open the gear menu, choose **Startup / Run on Login…**, enable **Start Kanata automatically on user login**, select a silent GUI binary, and apply. The matching TTY build must be beside it or on `PATH` so Studio can validate the saved profile. The selector lists installed GUI variants, including winIOv2, wintercept, and command-enabled builds. Studio creates **Kanata Studio.lnk** in the current user's Startup folder with the GUI executable as the target, `--cfg` and the saved profile as arguments, and the profile directory as the working directory.
+**Windows.** Open or export a profile, open **Settings**, choose **Startup / Run on Login…**, enable **Start Kanata automatically on user login**, select a silent GUI binary, and apply. The matching TTY build must be beside it or on `PATH` so Studio can validate the saved profile. The selector lists installed GUI variants, including winIOv2, wintercept, and command-enabled builds. Studio creates **Kanata Studio.lnk** in the current user's Startup folder with the GUI executable as the target, `--cfg` and the saved profile as arguments, and the profile directory as the working directory.
 
 After enabling startup, opening or exporting another profile or selecting another binary refreshes the entry after a successful check. A new, untitled layout keeps the last saved login target until export. The status area shows **Active**, **Inactive**, or **Misconfigured** and the registered profile. A failed update displays the diagnostic and preserves the preceding entry. To remove a registration, clear the checkbox and apply.
 
-**Linux and macOS.** Build or run the portable startup project directly with the .NET 10 SDK. Pass the installed Kanata executable and the saved profile. Repeat `enable` to update either path. The following commands run from the repository root.
+**Linux.** Open or export a profile and use **Settings** → **Startup / Run on Login…**. Select the Linux Kanata executable, enable **Start Kanata automatically on user login**, and apply. The entry uses the validated saved profile and follows profile or binary changes as on Windows.
+
+**Linux and macOS command line.** Build or run the portable startup project directly with the .NET 10 SDK. Pass the installed Kanata executable and the saved profile. Repeat `enable` to update either path. The following commands run from the repository root.
 
 ```sh
 dotnet run --project src/KanataGui/Startup -- enable "/path/to/kanata" "/path/to/my profile.kbd"
@@ -91,23 +95,24 @@ On Linux the helper writes `$XDG_CONFIG_HOME/autostart/kanata.desktop`, defaulti
 
 ## Run the checks
 
-Build the solution first, then run the console harness in a Windows desktop session with matching Kanata TTY and GUI binaries installed.
+With Kanata on `PATH`, run the checks on Windows or Linux. The Windows shortcut checks also require the GUI companion of the installed TTY executable.
 
-```powershell
-dotnet run --no-build --project tests/KanataGui.Checks
+```sh
+dotnet test KanataGui.slnx
+dotnet run --project tests/KanataGui.Checks
 ```
 
-If the parser is outside `PATH`, append `-- "C:\path to Kanata\kanata_windows_tty_winIOv2_x64.exe"` to the command. The harness exercises WPF controls, advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints real parser diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks create, inspect, update and remove a Windows shortcut, desktop entry and LaunchAgent in a temporary directory. Any failed assertion exits nonzero.
+Both commands invoke the same harness. To supply a parser outside `PATH`, use `dotnet run --project tests/KanataGui.Checks -- "/path/to/kanata"`. The Avalonia checks use a headless backend. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable. Any failed assertion exits nonzero.
 
 ## Repository guide
 
-The WPF window owns the active immutable `Keymap`, selected layer, saved-text baseline, profile path, executable, and session handle. Each modal edits a draft and returns it on Apply. The portable parser indexes lists and atoms by offsets into the original UTF-8 text. Binding edits replace a single expression, and combo edits can replace individual fields. Export writes a sibling candidate, checks it with Kanata from the destination directory, and moves it into place on success.
+The Avalonia window owns the active immutable `Keymap`, selected layer, saved-text baseline, profile path, executable, and session handle. Each modal edits a draft and returns it on Apply. The platform-selected `IKanataRuntimeService` owns executable discovery, parser invocation, launch checks, and session creation. The portable parser indexes lists and atoms by offsets into the original UTF-8 text. Binding edits replace a single expression, and combo edits can replace individual fields. Export writes a sibling candidate, checks it with Kanata from the destination directory, and moves it into place on success.
 
 | Directory | Responsibility |
 | --- | --- |
 | `src/KanataGui.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
-| `src/KanataGui/` | WPF editor, file dialogs, executable selection, parser invocation, and export |
+| `src/KanataGui/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
 | `src/KanataGui/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
-| `tests/KanataGui.Checks/` | Document, parser, file handling, and WPF integration checks |
+| `tests/KanataGui.Checks/` | Document, parser, file handling, and Avalonia integration checks |
 
 The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](HANDOFF.md)

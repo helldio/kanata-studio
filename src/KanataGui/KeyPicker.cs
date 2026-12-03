@@ -1,6 +1,8 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
+using Avalonia;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using KanataGui.Core;
 
 namespace KanataGui;
@@ -30,14 +32,15 @@ internal sealed class KeyPicker : StackPanel
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         void Update()
         {
-            foreach (var cap in caps.Concat(listCaps)) cap.IsChecked = _selected.Contains((string)cap.Tag);
+            foreach (var cap in caps.Concat(listCaps)) cap.IsChecked = _selected.Contains((string)cap.Tag!);
             summary.Text = "Selected  ·  " + string.Join("  ", _selected);
         }
         ToggleButton Cap(string name, bool list = false)
         {
             string label = KeyCatalog.KeyLabel(name);
-            var cap = new ToggleButton { Content = list ? label : name, ToolTip = $"{label} · {name}", Tag = name, Margin = new Thickness(1), MinWidth = 28,
+            var cap = new ToggleButton { Content = list ? label : name, Tag = name, Margin = new Thickness(1), MinWidth = 28,
                 MinHeight = 25, Padding = new Thickness(3,1,3,1), IsChecked = _selected.Contains(name) };
+            ToolTip.SetTip(cap, $"{label} · {name}");
             cap.Click += (_, _) =>
             {
                 if (!multiple) _selected.Clear();
@@ -70,7 +73,7 @@ internal sealed class KeyPicker : StackPanel
         var bar = new WrapPanel { Margin = new Thickness(0,7,0,3) };
         var category = new ComboBox { ItemsSource = new[] { "All keys", "Profile keys" }.Concat(Categories.Keys),
             SelectedIndex = 0, MinWidth = 120 };
-        var search = new TextBox { Width = 170, Padding = new Thickness(4), ToolTip = "Search key names" };
+        var search = new TextBox { Width = 170, Padding = new Thickness(4), Watermark = "Search key names" };
         bar.Children.Add(category);
         bar.Children.Add(new Label { Content = "_Search", Target = search });
         bar.Children.Add(search);
@@ -90,8 +93,8 @@ internal sealed class KeyPicker : StackPanel
                 string group => Categories[group],
                 _ => []
             };
-            foreach (var name in names.Distinct().Where(k => k.Contains(search.Text, StringComparison.OrdinalIgnoreCase) ||
-                KeyCatalog.KeyLabel(k).Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            foreach (var name in names.Distinct().Where(k => k.Contains(search.Text ?? "", StringComparison.OrdinalIgnoreCase) ||
+                KeyCatalog.KeyLabel(k).Contains(search.Text ?? "", StringComparison.OrdinalIgnoreCase)))
             {
                 var cap = Cap(name, list: true);
                 results.Children.Add(cap);

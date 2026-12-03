@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using System.Text;
 using KanataGui.Core;
 
@@ -17,7 +16,7 @@ public sealed class KanataRun
     public string ValidationLog { get; }
     public string RecentOutput
     {
-        get { lock (_gate) return ProfileFiles.Result(0, _output.ToString()).Diagnostics; }
+        get { lock (_gate) return KanataRuntimeService.Result(0, _output.ToString()).Diagnostics; }
     }
     public Task<ParserResult> Completion { get; }
     public bool StopRequested { get; private set; }
@@ -33,8 +32,11 @@ public sealed class KanataRun
         Completion = ObserveAsync(process, snapshot);
     }
 
-    public static async Task<KanataRun> StartAsync(Keymap document, string? sourcePath, string executable,
-        KanataRun? replace = null)
+    public static Task<KanataRun> StartAsync(Keymap document, string? sourcePath, string executable,
+        KanataRun? replace = null) => KanataRuntimeService.Current.StartAsync(document, sourcePath, executable, replace);
+
+    internal static async Task<KanataRun> StartAsync(KanataRuntimeService runtime, Keymap document,
+        string? sourcePath, string executable, KanataRun? replace)
     {
         string directory = sourcePath == null ? Path.GetTempPath() : Path.GetDirectoryName(Path.GetFullPath(sourcePath))!;
         string snapshot = Path.Combine(directory, $".kanata-run-{Guid.NewGuid():N}.kbd");
@@ -42,15 +44,16 @@ public sealed class KanataRun
         try
         {
             using (file) file.Write(Encoding.UTF8.GetBytes(document.Text));
-            var check = await ProfileFiles.CheckAsync(executable, snapshot);
+            var check = await runtime.CheckAsync(executable, snapshot);
             if (check.ExitCode != 0)
                 throw new InvalidDataException($"Kanata validation exited with code {check.ExitCode}.\n\n{check.Diagnostics}");
+            runtime.CheckLaunchAccess();
             if (replace != null)
             {
                 replace.Stop();
                 await replace.Completion;
             }
-            var process = Process.Start(ProfileFiles.EngineCommand(executable, snapshot, check: false))
+            var process = Process.Start(KanataRuntimeService.EngineCommand(executable, snapshot, check: false))
                 ?? throw new IOException("Could not start Kanata.");
             return new KanataRun(process, snapshot, sourcePath, document.Text, check.Diagnostics);
         }

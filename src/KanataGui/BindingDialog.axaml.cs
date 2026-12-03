@@ -1,16 +1,19 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
+using Avalonia;
+using Avalonia.Interactivity;
+using Avalonia.Controls;
+using Avalonia.Input;
 using KanataGui.Core;
 
 namespace KanataGui;
 
-public partial class BindingDialog : Window
+public partial class BindingDialog : StudioDialog
 {
     private readonly int _layer;
     private readonly int _key;
     private readonly string _initialInput;
     public Keymap Document { get; private set; }
+
+    public BindingDialog() : this(Keymap.Create(), 0, 0) { }
 
     public BindingDialog(Keymap document, int layer, int key)
     {
@@ -22,38 +25,39 @@ public partial class BindingDialog : Window
         Selection.Text = $"{document.LayerNames[layer]}  /  {name}";
         Original.Tag = name;
         ActionBox.Text = document.Binding(layer, key);
-        _initialInput = ActionBox.Text;
+        _initialInput = ActionBox.Text ?? "";
+        ActionBox.AddHandler(KeyDownEvent, ActionKeyDown, RoutingStrategies.Tunnel);
         Loaded += (_, _) => Choose.Focus();
     }
 
-    private void ChooseAction(object sender, RoutedEventArgs e)
+    private async void ChooseAction(object? sender, RoutedEventArgs e)
     {
         try
         {
-            var picker = new ActionEditor(Document, NativeAction.Single(ActionBox.Text)) { Owner = this };
-            if (picker.ShowDialog() != true) return;
+            var picker = new ActionEditor(Document, NativeAction.Single(ActionBox.Text ?? ""));
+            if (await picker.ShowDialog<bool>(this) != true) return;
             Document = picker.Document;
             ActionBox.Text = picker.Result;
         }
         catch (FormatException ex) { Error.Text = ex.Message; }
     }
 
-    private void Preset(object sender, RoutedEventArgs e) => ActionBox.Text = (string)((Button)sender).Tag;
+    private void Preset(object? sender, RoutedEventArgs e) => ActionBox.Text = (string)((Button)sender!).Tag!;
 
-    private void ActionKeyDown(object sender, KeyEventArgs e)
+    private void ActionKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None) return;
         e.Handled = true;
         Apply(sender, e);
     }
 
-    private void Apply(object sender, RoutedEventArgs e)
+    private void Apply(object? sender, RoutedEventArgs e)
     {
         try
         {
             if (ActionBox.Text != _initialInput)
-                Document = Document.Assign(_layer, _key, ActionBox.Text);
-            DialogResult = true;
+                Document = Document.Assign(_layer, _key, ActionBox.Text ?? "");
+            Close(true);
         }
         catch (FormatException ex) { Error.Text = ex.Message; }
     }

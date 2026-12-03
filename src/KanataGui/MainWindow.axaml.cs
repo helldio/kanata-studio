@@ -1,14 +1,15 @@
-using System.ComponentModel;
-using System.IO;
-using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Threading;
+using Avalonia;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using KanataGui.Core;
-using Microsoft.Win32;
 
 namespace KanataGui;
 
@@ -17,29 +18,34 @@ public partial class MainWindow : Window
     private Keymap _document = Keymap.Create();
     private Keymap _saved;
     private string? _path;
-    private string? _engine = ProfileFiles.FindEngine();
+    private string? _engine;
+    private readonly IKanataRuntimeService _runtime;
     private bool _busy;
     private readonly LoginStartup _startup;
     private string? _loginError;
     private KanataRun? _run;
     private bool _runError;
     private bool _closeAfterStop;
+    private bool _confirmingClose;
     private int? _selectedKey;
     private string _log = "";
     private readonly DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
-    private const string ProfileFilter = "Kanata profiles (*.kbd)|*.kbd|All files (*.*)|*.*";
     private bool Dirty => _document.Text != _saved.Text;
 
     public MainWindow() : this(LoginStartup.CurrentUser()) { }
 
     public MainWindow(LoginStartup startup) : this(startup, null) { }
 
-    internal MainWindow(LoginStartup startup, string? engine)
+    internal MainWindow(LoginStartup startup, string? engine, IKanataRuntimeService? runtime = null)
     {
         _startup = startup;
+        _runtime = runtime ?? KanataRuntimeService.Current;
         _saved = _document;
         InitializeComponent();
-        _engine = engine ?? LoginStartup.Companion(_startup.Inspect().Target?.Binary, gui: false) ?? _engine;
+        var registered = _startup.Inspect().Target?.Binary;
+        _engine = engine ?? (OperatingSystem.IsWindows() ? LoginStartup.Companion(registered, gui: false) : registered)
+            ?? _runtime.FindExecutable();
+        AddHandler(KeyDownEvent, HandleShortcuts, RoutingStrategies.Tunnel);
         Preset.ItemsSource = new[] { "ANSI 60%", "ABNT2 / ISO", "75% / TKL", "Split / Ortho Grid" };
         ShowDocument(_document, null);
         _logTimer.Tick += (_, _) => RefreshLog();
@@ -47,7 +53,7 @@ public partial class MainWindow : Window
         Activated += (_, _) => ShowLogin();
     }
 
-    private Brush Ink(string name) => (Brush)FindResource(name);
+    private static IBrush Ink(string name) => StudioTheme.Brush(name);
 
     internal void ShowDocument(Keymap document, string? path)
     {
@@ -59,22 +65,23 @@ public partial class MainWindow : Window
         Layers.SelectedIndex = 0;
         Preset.SelectedIndex = (int)PhysicalLayout.Infer(document.Keys);
         DrawKeyboard();
+        RefreshInspector();
         RefreshState();
         ShowLogin();
-        Status.Text = "Select a key to edit its binding.";
+        Status.Text = "";
     }
 
     private void RefreshState()
     {
         string name = Path.GetFileName(_path) ?? ProfileFiles.DefaultName;
         FileName.Text = name;
-        FileName.ToolTip = _path;
+        ToolTip.SetTip(FileName, _path);
         Title = $"{name}{(Dirty ? " *" : "")} — Kanata Studio";
-        DirtyBadge.Visibility = Dirty ? Visibility.Visible : Visibility.Collapsed;
+        DirtyBadge.IsVisible = Dirty;
         ProfileSummary.Text = $"{_document.Keys.Count} keys   ·   {_document.LayerNames.Count} " +
             (_document.LayerNames.Count == 1 ? "layer" : "layers");
         DeleteLayerButton.IsEnabled = _document.LayerNames.Count > 1;
-        CommandManager.InvalidateRequerySuggested();
+        SaveButton.IsEnabled = !_busy && (_path == null || Dirty);
 
         var session = _run;
         RunButton.IsEnabled = session == null;
@@ -92,29 +99,18 @@ public partial class MainWindow : Window
         StateBadge.Background = Ink(session != null ? "RunningFill" : _runError ? "ErrorFill" : "Cap");
         string? binary = session?.Executable ?? _engine;
         EngineName.Text = binary == null ? "Select a Kanata binary in Settings" : Path.GetFileName(binary);
-        EngineName.ToolTip = binary;
+        ToolTip.SetTip(EngineName, binary);
         LoadedPath.Text = session == null ? (_path ?? "Untitled profile") :
             $"Profile  ·  {session.SourcePath ?? "Untitled"}      Loaded snapshot  ·  {session.Snapshot}";
-        LoadedPath.ToolTip = LoadedPath.Text;
+        ToolTip.SetTip(LoadedPath, LoadedPath.Text);
     }
 
-    private void WindowResized(object sender, SizeChangedEventArgs e)
+    private void LayerChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (RuntimeGroup == null) return;
-        bool narrow = ActualWidth < 810;
-        bool stacked = ActualWidth < 1170;
-        Grid.SetRow(DefinitionsGroup, narrow ? 1 : 0);
-        Grid.SetColumn(DefinitionsGroup, narrow ? 0 : 1);
-        Grid.SetColumnSpan(DefinitionsGroup, narrow ? 3 : stacked ? 2 : 1);
-        Grid.SetRow(RuntimeGroup, narrow ? 2 : stacked ? 1 : 0);
-        Grid.SetColumn(RuntimeGroup, stacked ? 0 : 2);
-        Grid.SetColumnSpan(RuntimeGroup, stacked ? 3 : 1);
-        DefinitionsDivider.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        RuntimeDivider.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
+        DrawKeyboard();
+        RefreshInspector();
     }
-
-    private void LayerChanged(object sender, SelectionChangedEventArgs e) => DrawKeyboard();
-    private void PresetChanged(object sender, SelectionChangedEventArgs e) => DrawKeyboard();
+    private void PresetChanged(object? sender, SelectionChangedEventArgs e) => DrawKeyboard();
 
     private void DrawKeyboard()
     {
@@ -149,42 +145,75 @@ public partial class MainWindow : Window
                 if (badge != null)
                 {
                     var marker = new Border { Background = Ink(badge), CornerRadius = new CornerRadius(3), Padding = new Thickness(3,0,3,0),
-                        Child = new TextBlock { Text = badge, FontSize = 9, FontWeight = FontWeights.Bold, Foreground = Ink("Surface") } };
+                        Child = new TextBlock { Text = badge, FontSize = 9, FontWeight = FontWeight.Bold, Foreground = Ink("Surface") } };
                     DockPanel.SetDock(marker, Dock.Right);
                     top.Children.Add(marker);
                 }
                 top.Children.Add(new TextBlock { Text = source, FontSize = 11, Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
                 grid.Children.Add(top);
                 string label = KeycapLabel(binding);
-                var action = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center,
+                var action = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
                     Foreground = Ink(modified ? "Warning" : "Ink"), VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis };
                 Grid.SetRow(action, 1);
                 grid.Children.Add(action);
-                var button = new Button { Style = (Style)FindResource("Keycap"), Content = grid,
+                var button = new Button { Classes = { "keycap" }, Content = grid,
                     Width = placement.Width * unit - 4, Height = 60, Tag = index,
-                    Margin = new Thickness(2 + Math.Max(0, placement.Left - edge) * unit,2,2,2), ToolTip = $"{source} → {binding}" };
+                    Margin = new Thickness(2 + Math.Max(0, placement.Left - edge) * unit,2,2,2) };
+                ToolTip.SetTip(button, $"{source} → {binding}");
                 if (modified || index == _selectedKey) button.BorderBrush = Ink(index == _selectedKey ? "Accent" : "Warning");
                 AutomationProperties.SetName(button, $"{source} → {binding}");
                 button.Click += (_, _) =>
                 {
-                    _selectedKey = index;
-                    var dialog = new BindingDialog(_document, layer, index) { Owner = this };
-                    if (dialog.ShowDialog() == true)
+                    if (_selectedKey is int previous)
                     {
-                        Status.Text = $"Assigned {source} on layer {dialog.Document.LayerNames[layer]}.";
-                        ApplyBindingEdits(dialog.Document);
+                        var prior = KeyButton(previous);
+                        prior?.ClearValue(Button.BorderBrushProperty);
+                        if (prior != null && (savedLayer < 0 || _document.Binding(layer, previous) != _saved.Binding(savedLayer, previous)))
+                            prior.BorderBrush = Ink("Warning");
                     }
-                    DrawKeyboard();
-                    RefreshState();
-                    Keyboard.Children.OfType<StackPanel>().SelectMany(r => r.Children.OfType<Button>())
-                        .FirstOrDefault(b => Equals(b.Tag, index))?.Focus();
+                    _selectedKey = index;
+                    button.BorderBrush = Ink("Accent");
+                    RefreshInspector();
                 };
+                button.DoubleTapped += (_, _) => EditBinding(button, new RoutedEventArgs());
                 row.Children.Add(button);
                 edge = placement.Left + placement.Width;
             }
             Keyboard.Children.Add(row);
         }
+    }
+
+    private Button? KeyButton(int index) => Keyboard.Children.OfType<StackPanel>()
+        .SelectMany(row => row.Children.OfType<Button>()).FirstOrDefault(button => Equals(button.Tag, index));
+
+    private void RefreshInspector()
+    {
+        if (SelectedBinding == null) return;
+        var layer = Layers.SelectedIndex;
+        bool selected = _selectedKey.HasValue && layer >= 0 && layer < _document.LayerNames.Count;
+        EditBindingButton.IsEnabled = selected;
+        if (selected && _selectedKey is int index)
+            SelectedBinding.Text = $"{_document.LayerNames[layer]} / {_document.Keys[index].Name}    →    {_document.Binding(layer, index)}";
+        else
+            SelectedBinding.Text = "Select a key to inspect its binding.";
+        ToolTip.SetTip(SelectedBinding, SelectedBinding.Text);
+    }
+
+    private async void EditBinding(object? sender, RoutedEventArgs e)
+    {
+        if (_selectedKey is not int index || Layers.SelectedIndex < 0 || _busy) return;
+        int layer = Layers.SelectedIndex;
+        var dialog = new BindingDialog(_document, layer, index);
+        if (await dialog.ShowDialog<bool>(this))
+        {
+            Status.Text = $"Assigned {_document.Keys[index].Name} on layer {_document.LayerNames[layer]}.";
+            ApplyBindingEdits(dialog.Document);
+            DrawKeyboard();
+            RefreshInspector();
+            RefreshState();
+        }
+        KeyButton(index)?.Focus();
     }
 
     private static string KeycapLabel(string binding)
@@ -202,77 +231,84 @@ public partial class MainWindow : Window
         };
     }
 
-    private bool CanDiscard() => !Dirty ||
-        MessageBox.Show(this, "Discard the unsaved edits to this profile?", "Unsaved changes",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    private async Task<bool> CanDiscardAsync() => !Dirty ||
+        await StudioDialog.ConfirmAsync(this, "Unsaved changes", "Discard the unsaved edits to this profile?", "Discard");
 
-    private void WindowClosing(object? sender, CancelEventArgs e)
+    private async void WindowClosing(object? sender, WindowClosingEventArgs e)
     {
         if (_closeAfterStop && _run == null) return;
-        if (_busy || !CanDiscard()) { e.Cancel = true; return; }
-        if (_run == null) return;
+        if (!_busy && !Dirty && _run == null) return;
         e.Cancel = true;
+        if (_busy || _confirmingClose) return;
+        _confirmingClose = true;
         try
         {
+            if (!await CanDiscardAsync()) return;
+            if (_run == null)
+            {
+                _closeAfterStop = true;
+                Dispatcher.UIThread.Post(Close);
+                return;
+            }
             _run.Stop();
             _closeAfterStop = true;
             SetBusy(true);
         }
-        catch (Exception ex) { ShowError("Stop failed", ex.Message); }
+        catch (Exception ex) { ShowError("Close failed", ex.Message); }
+        finally { _confirmingClose = false; }
     }
 
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        ToolbarGrid.IsEnabled = !busy;
+        Toolbar.IsEnabled = !busy;
         EditorArea.IsEnabled = !busy;
-        CommandManager.InvalidateRequerySuggested();
+        SaveButton.IsEnabled = !busy && (_path == null || Dirty);
     }
 
-    private void ManageLayer(object sender, RoutedEventArgs e)
+    private async void ManageLayer(object? sender, RoutedEventArgs e)
     {
-        var operation = Enum.Parse<LayerOperation>((string)((Button)sender).Tag);
-        var dialog = new AddLayerDialog(_document, Layers.SelectedIndex, operation) { Owner = this };
-        if (dialog.ShowDialog() != true) return;
+        var operation = Enum.Parse<LayerOperation>((string)((Button)sender!).Tag!);
+        var dialog = new AddLayerDialog(_document, Layers.SelectedIndex, operation);
+        if (await dialog.ShowDialog<bool>(this) != true) return;
         _document = dialog.Document;
         Layers.ItemsSource = _document.LayerNames;
         Layers.SelectedIndex = dialog.SelectedLayer;
         DrawKeyboard();
+        RefreshInspector();
         RefreshState();
         Status.Text = $"Selected layer {Layers.SelectedItem}.";
     }
 
-    private void EditDefinitions(object sender, RoutedEventArgs e)
+    private async void EditDefinitions(object? sender, RoutedEventArgs e)
     {
         try
         {
-            var group = Enum.Parse<DefinitionGroup>((string)((Button)sender).Tag);
-            var editor = new ProfileEditors(_document, group) { Owner = this };
-            if (editor.ShowDialog() != true) return;
+            var group = Enum.Parse<DefinitionGroup>((string)((Button)sender!).Tag!);
+            var editor = new ProfileEditors(_document, group);
+            if (await editor.ShowDialog<bool>(this) != true) return;
             ApplyBindingEdits(editor.Document);
             DrawKeyboard();
+            RefreshInspector();
             RefreshState();
         }
         catch (FormatException ex) { ShowError("Cannot edit definitions", ex.Message); }
     }
 
-    private void CanSave(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !_busy && (_path == null || Dirty);
-    private void CanOperate(object sender, CanExecuteRoutedEventArgs e) => e.CanExecute = !_busy;
-
-    private void NewProfile(object sender, ExecutedRoutedEventArgs e)
+    private async void NewProfile(object? sender, RoutedEventArgs e)
     {
-        if (CanDiscard()) ShowDocument(Keymap.Create(), null);
+        if (await CanDiscardAsync()) ShowDocument(Keymap.Create(), null);
     }
 
-    private async void OpenProfile(object sender, ExecutedRoutedEventArgs e)
+    private async void OpenProfile(object? sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = ProfileFilter, Title = "Open a Kanata profile" };
-        if (dialog.ShowDialog(this) != true) return;
         try
         {
-            var opened = ProfileFiles.Open(dialog.FileName);
-            if (!CanDiscard()) return;
-            ShowDocument(opened, dialog.FileName);
+            string? path = await StudioFiles.OpenAsync(this, "Open a Kanata profile", StudioFiles.Profile, FilePickerFileTypes.All);
+            if (path == null) return;
+            var opened = ProfileFiles.Open(path);
+            if (!await CanDiscardAsync()) return;
+            ShowDocument(opened, path);
             SetBusy(true);
             try { await SyncLoginAsync(); }
             finally { SetBusy(false); }
@@ -280,18 +316,17 @@ public partial class MainWindow : Window
         catch (Exception ex) { ShowError("Open failed", ex.Message); }
     }
 
-    private void OpenSettings(object sender, RoutedEventArgs e)
+    private void OpenSettings(object? sender, RoutedEventArgs e)
     {
         var menu = SettingsButton.ContextMenu!;
-        menu.PlacementTarget = SettingsButton;
         menu.Placement = PlacementMode.Bottom;
-        menu.IsOpen = true;
+        menu.Open(SettingsButton);
     }
 
-    private void EditProfileSettings(object sender, RoutedEventArgs e)
+    private async void EditProfileSettings(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ProfileSettingsDialog(_document) { Owner = this };
-        if (dialog.ShowDialog() != true || ReferenceEquals(_document, dialog.Document)) return;
+        var dialog = new ProfileSettingsDialog(_document);
+        if (await dialog.ShowDialog<bool>(this) != true || ReferenceEquals(_document, dialog.Document)) return;
         _document = dialog.Document;
         RefreshState();
         Status.Text = _document.WindowsAltGr is { } mode
@@ -301,39 +336,27 @@ public partial class MainWindow : Window
 
     private void ApplyBindingEdits(Keymap edited)
     {
-        if (OperatingSystem.IsWindows() && edited.WindowsAltGr == null)
-        {
-            int key = edited.Keys.ToList().FindIndex(source => IsRightAlt(source.Name));
-            if (key >= 0 && Enumerable.Range(0, edited.LayerNames.Count).Any(layer =>
-            {
-                string action = edited.Binding(layer, key);
-                return action != _document.Binding(layer, key) &&
-                    action is not ("_" or "use-defsrc") && !IsRightAlt(action);
-            }))
-            {
-                edited = edited.SetWindowsAltGr(Keymap.CancelLctlPress);
-                Status.Text = "Enabled windows-altgr cancel-lctl-press for the AltGr remap.";
-            }
-        }
-        _document = edited;
+        var prepared = _runtime.PrepareBindingEdit(_document, edited);
+        if (!ReferenceEquals(prepared, edited))
+            Status.Text = "Enabled windows-altgr cancel-lctl-press for the AltGr remap.";
+        _document = prepared;
     }
 
-    private static bool IsRightAlt(string name) => name is "ralt" or "altgr" or "AltRight" or "⎇›" or "⌥›" or "⇮";
-
-    private async void SelectEngine(object sender, RoutedEventArgs e)
+    private async void SelectEngine(object? sender, RoutedEventArgs e)
     {
-        if (!BrowseEngine()) return;
+        if (!await BrowseEngineAsync()) return;
         SetBusy(true);
         try { await SyncLoginAsync(useRegisteredProfile: true); }
         finally { SetBusy(false); }
     }
 
-    private void EditStartup(object sender, RoutedEventArgs e)
+    private async void EditStartup(object? sender, RoutedEventArgs e)
     {
-        var dialog = new LoginDialog(_startup, _path, LoginStartup.Companion(_engine, gui: true)) { Owner = this };
-        if (dialog.ShowDialog() == true)
+        bool windows = OperatingSystem.IsWindows();
+        var dialog = new LoginDialog(_startup, _path, windows ? LoginStartup.Companion(_engine, gui: true) : _engine);
+        if (await dialog.ShowDialog<bool>(this) == true)
         {
-            _engine = LoginStartup.Companion(dialog.Binary, gui: false) ?? _engine;
+            _engine = (windows ? LoginStartup.Companion(dialog.Binary, gui: false) : dialog.Binary) ?? _engine;
             _loginError = null;
             RefreshState();
         }
@@ -354,51 +377,61 @@ public partial class MainWindow : Window
         LoginStatus.Text = _loginError == null ? $"Login startup  ·  {status.State}" :
             "Login startup  ·  Misconfigured  ·  " + _loginError;
         if (status.Target != null) LoginStatus.Text += $"  ·  {status.Target.Profile}";
-        LoginStatus.ToolTip = status.Detail;
+        ToolTip.SetTip(LoginStatus, status.Detail);
     }
 
-    private bool BrowseEngine()
+    private async Task<bool> BrowseEngineAsync()
     {
-        var dialog = new OpenFileDialog { Filter = "Executables (*.exe)|*.exe", Title = "Select the Kanata TTY executable" };
-        if (dialog.ShowDialog(this) != true) return false;
-        if (Path.GetFileName(dialog.FileName).Contains("_gui_", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            var tty = LoginStartup.Companion(dialog.FileName, gui: false);
-            if (tty == null) { ShowError("Missing TTY executable", "Install or select the matching Kanata TTY build."); return false; }
-            _engine = tty;
+            string? path = await StudioFiles.BrowseEngineAsync(this, "Select the Kanata TTY executable");
+            if (path == null) return false;
+            _engine = _runtime.ResolveSelectedExecutable(path);
+            RefreshState();
+            return true;
         }
-        else _engine = dialog.FileName;
-        RefreshState();
-        return true;
+        catch (Exception ex) { ShowError("Cannot select Kanata", ex.Message); return false; }
     }
 
-    private async void SaveProfile(object sender, ExecutedRoutedEventArgs e) => await WriteProfileAsync(export: false);
-    private async void ExportProfile(object sender, ExecutedRoutedEventArgs e) => await WriteProfileAsync(export: true);
+    private async void SaveProfile(object? sender, RoutedEventArgs e) => await WriteProfileAsync(export: false);
+    private async void ExportProfile(object? sender, RoutedEventArgs e) => await WriteProfileAsync(export: true);
 
     private async Task WriteProfileAsync(bool export)
     {
-        if (_busy || _engine == null && !BrowseEngine()) return;
+        if (_busy || (_engine == null && !await BrowseEngineAsync())) return;
         bool chooseDestination = export || _path == null;
         string destination = _path ?? "";
         bool overwrite = false;
         if (chooseDestination)
         {
-            var dialog = new SaveFileDialog { Filter = ProfileFilter, DefaultExt = ".kbd", OverwritePrompt = false,
-                Title = export ? "Export profile" : "Save profile", InitialDirectory = Path.GetDirectoryName(_path) ?? "",
-                FileName = Path.GetFileName(_path) ?? ProfileFiles.DefaultName };
-            if (dialog.ShowDialog(this) != true) return;
-            destination = dialog.FileName;
-            overwrite = File.Exists(destination);
-            if (overwrite && MessageBox.Show(this, $"Replace the existing file?\n\n{destination}", dialog.Title,
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string title = export ? "Export profile" : "Save profile";
+            try
+            {
+                var options = new FilePickerSaveOptions
+                {
+                    Title = title,
+                    DefaultExtension = "kbd",
+                    FileTypeChoices = [StudioFiles.Profile],
+                    SuggestedFileName = Path.GetFileName(_path) ?? ProfileFiles.DefaultName,
+                    ShowOverwritePrompt = false
+                };
+                if (Path.GetDirectoryName(_path) is string folder)
+                    options.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(folder);
+                var file = await StorageProvider.SaveFilePickerAsync(options);
+                if (file?.TryGetLocalPath() is not string path) return;
+                destination = path;
+                overwrite = File.Exists(destination);
+                if (overwrite && !await StudioDialog.ConfirmAsync(this, title, $"Replace the existing file?\n\n{destination}", "Replace")) return;
+            }
+            catch (Exception ex) { ShowError(title + " failed", ex.Message); return; }
         }
         SetBusy(true);
         Status.Text = "Checking the profile with Kanata…";
         try
         {
             var result = chooseDestination
-                ? await ProfileFiles.ExportAsync(_document, destination, _engine!, overwrite)
-                : await ProfileFiles.SaveAsync(_document, destination, _engine!, _saved.Text);
+                ? await ProfileFiles.ExportAsync(_document, destination, _engine!, overwrite, _runtime)
+                : await ProfileFiles.SaveAsync(_document, destination, _engine!, _saved.Text, _runtime);
             if (result.ExitCode != 0)
             {
                 ShowError("Validation failed", $"Kanata exited with code {result.ExitCode}.\n{result.Diagnostics}");
@@ -408,6 +441,7 @@ public partial class MainWindow : Window
             _path = destination;
             _saved = _document;
             DrawKeyboard();
+            RefreshInspector();
             RefreshState();
             Status.Text = $"{(export ? "Exported" : "Saved")} {destination}";
             await SyncLoginAsync();
@@ -416,30 +450,35 @@ public partial class MainWindow : Window
         finally { SetBusy(false); }
     }
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    private void HandleShortcuts(object? sender, KeyEventArgs e)
     {
-        base.OnPreviewKeyDown(e);
-        if (e.Handled || e.Key != Key.F5 || _busy) return;
-        var modifiers = System.Windows.Input.Keyboard.Modifiers;
-        if (modifiers == ModifierKeys.None && RunButton.IsEnabled) RunClicked(this, e);
-        else if (modifiers == ModifierKeys.Control && RestartButton.IsEnabled) RestartClicked(this, e);
-        else if (modifiers == ModifierKeys.Shift && StopButton.IsEnabled) StopClicked(this, e);
-        else return;
+        if (e.Handled || _busy) return;
+        switch (e.Key, e.KeyModifiers)
+        {
+            case (Key.N, KeyModifiers.Control): NewProfile(this, e); break;
+            case (Key.O, KeyModifiers.Control): OpenProfile(this, e); break;
+            case (Key.S, KeyModifiers.Control) when SaveButton.IsEnabled: SaveProfile(this, e); break;
+            case (Key.S, KeyModifiers.Control | KeyModifiers.Shift): ExportProfile(this, e); break;
+            case (Key.F5, KeyModifiers.None) when RunButton.IsEnabled: RunClicked(this, e); break;
+            case (Key.F5, KeyModifiers.Control) when RestartButton.IsEnabled: RestartClicked(this, e); break;
+            case (Key.F5, KeyModifiers.Shift) when StopButton.IsEnabled: StopClicked(this, e); break;
+            default: return;
+        }
         e.Handled = true;
     }
 
-    private async void RunClicked(object sender, RoutedEventArgs e)
+    private async void RunClicked(object? sender, RoutedEventArgs e)
     {
-        if (_busy || _run != null || _engine == null && !BrowseEngine()) return;
+        if (_busy || _run != null || _engine == null && !await BrowseEngineAsync()) return;
         await StartSessionAsync(null);
     }
 
-    private async void RestartClicked(object sender, RoutedEventArgs e)
+    private async void RestartClicked(object? sender, RoutedEventArgs e)
     {
         if (!_busy && _run != null) await StartSessionAsync(_run);
     }
 
-    private void StopClicked(object sender, RoutedEventArgs e)
+    private void StopClicked(object? sender, RoutedEventArgs e)
     {
         try { _run?.Stop(); RefreshState(); }
         catch (Exception ex) { ShowError("Stop failed", ex.Message); }
@@ -452,7 +491,7 @@ public partial class MainWindow : Window
         KanataRun session;
         try
         {
-            session = await KanataRun.StartAsync(_document, _path, _engine!, replace: previous);
+            session = await _runtime.StartAsync(_document, _path, _engine!, replace: previous);
             _run = session;
             _runError = false;
             AppendLog($"Validation passed (exit 0)\n{session.ValidationLog}\nStarting {session.Executable}\n--cfg {session.Snapshot}");
@@ -488,7 +527,7 @@ public partial class MainWindow : Window
                 _logTimer.Stop();
                 RefreshState();
                 RefreshLog();
-                if (_closeAfterStop) await Dispatcher.InvokeAsync(Close);
+                if (_closeAfterStop) Dispatcher.UIThread.Post(Close);
             }
         }
     }
@@ -504,11 +543,10 @@ public partial class MainWindow : Window
     {
         string text = _log + _run?.RecentOutput;
         if (LogText.Text == text) return;
-        int first = LogText.GetFirstVisibleLineIndex();
-        bool follow = LogText.VerticalOffset + LogText.ViewportHeight >= LogText.ExtentHeight - 1;
+        var scroll = LogText.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        bool follow = scroll == null || scroll.Offset.Y + scroll.Viewport.Height >= scroll.Extent.Height - 1;
         LogText.Text = text;
-        if (follow) LogText.ScrollToEnd();
-        else if (first >= 0 && first < LogText.LineCount) LogText.ScrollToLine(first);
+        if (follow && scroll != null) Dispatcher.UIThread.Post(scroll.ScrollToEnd, DispatcherPriority.Loaded);
     }
 
     private void ShowError(string operation, string detail)

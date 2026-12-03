@@ -1,0 +1,106 @@
+<Window x:Class="KanataGui.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Kanata Studio" Width="1240" Height="760" MinWidth="580" MinHeight="500"
+    Background="{StaticResource Surface}" Foreground="{StaticResource Ink}"
+    WindowStartupLocation="CenterScreen" Closing="WindowClosing">
+    <DockPanel Background="{StaticResource Surface}">
+        <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,7">
+            <WrapPanel x:Name="Toolbar">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Click="NewProfile" Classes="ghost" ToolTip.Tip="New profile (Ctrl+N)" AutomationProperties.Name="New" Content="New"/>
+                    <Button Click="OpenProfile" Classes="ghost" ToolTip.Tip="Open profile (Ctrl+O)" AutomationProperties.Name="Open" Content="Open…"/>
+                    <Button x:Name="SaveButton" Click="SaveProfile" Classes="ghost" ToolTip.Tip="Save profile (Ctrl+S)" AutomationProperties.Name="Save" Content="Save"/>
+                    <Button Click="ExportProfile" Classes="ghost" ToolTip.Tip="Export profile (Ctrl+Shift+S)" AutomationProperties.Name="Export" Content="Export…"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border Classes="divider"/>
+                    <Button x:Name="RunButton" Content="▶  Run" ToolTip.Tip="Run the current layout (F5)" Click="RunClicked" FontWeight="SemiBold"
+                            Background="#26583E" BorderBrush="#43855C" Foreground="#D6F8DF"/>
+                    <Button x:Name="RestartButton" Content="Restart with edits" FontWeight="SemiBold" ToolTip.Tip="Validate and restart (Ctrl+F5)" Click="RestartClicked"/>
+                    <Button x:Name="StopButton" Content="■  Stop" ToolTip.Tip="Stop the owned process (Shift+F5)" Click="StopClicked"/>
+                    <Button x:Name="SettingsButton" Classes="ghost" ToolTip.Tip="Settings / Engine" AutomationProperties.Name="Settings / Engine" Click="OpenSettings" Content="Settings">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Profile Settings…" Click="EditProfileSettings"/>
+                                <MenuItem Header="Select Kanata binary…" Click="SelectEngine"/>
+                                <MenuItem Header="Startup / Run on Login…" Click="EditStartup"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="18,9">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="Emergency exit   LCtrl + Space + Esc" Classes="hint"/>
+                    <Border x:Name="StateBadge" DockPanel.Dock="Left" CornerRadius="9" Background="{StaticResource Cap}" Padding="9,2" Margin="0,0,10,0">
+                        <TextBlock x:Name="RunStatus" Text="Stopped" FontSize="12" FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock x:Name="EngineName" Classes="hint" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <DockPanel Margin="0,4,0,0">
+                    <Border DockPanel.Dock="Left" x:Name="DirtyBadge" Margin="0,0,8,0" Padding="8,2" VerticalAlignment="Center" CornerRadius="7" Background="{StaticResource WarningFill}">
+                        <TextBlock Text="Unsaved edits" Foreground="{StaticResource Warning}" FontSize="12"/>
+                    </Border>
+                    <TextBlock x:Name="LoadedPath" Classes="hint" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <Expander x:Name="LogDrawer" Header="Process log" Margin="0,5,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="LoginStatus" Classes="hint" TextWrapping="Wrap"/>
+                        <TextBox x:Name="LogText" Height="110" IsReadOnly="True" FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" Background="{StaticResource Surface}" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </Border>
+        <Grid x:Name="EditorArea" Margin="20,16,20,12">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <TextBlock Text="Physical layout" Foreground="{StaticResource Muted}" FontSize="12"/>
+                    <ComboBox x:Name="Preset" AutomationProperties.Name="Physical layout" MinWidth="158" SelectionChanged="PresetChanged"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="FileName" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ProfileSummary" Classes="hint"/>
+                </StackPanel>
+            </DockPanel>
+            <Border Grid.Row="1" Background="{StaticResource Panel}" Padding="10,6" BorderThickness="1" BorderBrush="{StaticResource Line}" CornerRadius="7">
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="Layer" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="Layers" AutomationProperties.Name="Layer" MinWidth="145" MaxWidth="250" VerticalAlignment="Center" SelectionChanged="LayerChanged"/>
+                    <Button x:Name="AddLayerButton" Content="+" Tag="Add" Click="ManageLayer" Margin="6,2,4,2" AutomationProperties.Name="Add layer" ToolTip.Tip="Add a transparent or template layer"/>
+                    <Border Classes="divider"/>
+                    <Button Content="Duplicate" Tag="Duplicate" Click="ManageLayer" Classes="ghost"/>
+                    <Button Content="Rename" Tag="Rename" Click="ManageLayer" Classes="ghost"/>
+                    <Button x:Name="DeleteLayerButton" Content="Delete" Tag="Delete" Click="ManageLayer" Classes="ghost"/>
+                </WrapPanel>
+            </Border>
+            <Border Grid.Row="2" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="12">
+                    <StackPanel x:Name="Keyboard" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </ScrollViewer>
+            </Border>
+            <Border Grid.Row="3" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+                    BorderThickness="1" CornerRadius="7" Padding="10,6">
+                <DockPanel>
+                    <Button x:Name="EditBindingButton" DockPanel.Dock="Right" Content="Edit binding…" Click="EditBinding"/>
+                    <TextBlock x:Name="SelectedBinding" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="4" Margin="0,8,0,0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+                    BorderThickness="1" CornerRadius="7" Padding="8,4">
+                <WrapPanel VerticalAlignment="Center">
+                    <Button Content="Combos" Tag="Combos" Click="EditDefinitions"/>
+                    <Button Content="Tap-Dance" Tag="TapDance" Click="EditDefinitions"/>
+                    <Button Content="Macros" Tag="Macros" Click="EditDefinitions"/>
+                    <Button Content="Overrides" Tag="Overrides" Click="EditDefinitions"/>
+                    <Button Content="Aliases" Tag="Aliases" Click="EditDefinitions"/>
+                </WrapPanel>
+            </Border>
+            <TextBlock Grid.Row="5" x:Name="Status" Classes="hint" TextWrapping="Wrap"/>
+        </Grid>
+    </DockPanel>
+</Window>

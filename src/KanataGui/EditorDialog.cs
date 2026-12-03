@@ -1,21 +1,22 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Layout;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using KanataGui.Core;
 
 namespace KanataGui;
 
 // All edits, including nested quick-created aliases, belong to this modal draft.
-public abstract class EditorDialog : Window
+public abstract class EditorDialog : StudioDialog
 {
     protected StackPanel Body { get; } = new();
     protected WrapPanel Modes { get; } = new();
     protected string? BeforeAlias { get; }
     public Keymap Document { get; protected set; }
     public string Result { get; private set; } = "";
-    private readonly TextBox _preview = new() { IsReadOnly = true, FontFamily = new FontFamily("Consolas"),
-        TextWrapping = TextWrapping.Wrap, MaxHeight = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly TextBox _preview = new() { IsReadOnly = true, FontFamily = new FontFamily("monospace"),
+        TextWrapping = TextWrapping.Wrap, MaxHeight = 130 };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _apply = new() { Content = "_Apply", IsDefault = true };
     private Func<string>? _generate;
@@ -23,13 +24,11 @@ public abstract class EditorDialog : Window
     protected EditorDialog(string title, Keymap document, string? beforeAlias = null)
     {
         Title = title;
-        _error.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
+        _error.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Danger"));
         Document = document;
         BeforeAlias = beforeAlias;
         Width = 780;
         Height = 660;
-        MaxHeight = SystemParameters.WorkArea.Height;
-        MaxWidth = SystemParameters.WorkArea.Width;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var layout = new DockPanel { Margin = new Thickness(18) };
         Content = layout;
@@ -48,7 +47,7 @@ public abstract class EditorDialog : Window
         {
             Refresh();
             if (!_apply.IsEnabled) return;
-            try { Commit(); DialogResult = true; }
+            try { Commit(); Close(true); }
             catch (FormatException ex) { _error.Text = ex.Message; }
         };
         layout.Children.Add(new ScrollViewer { Content = Body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -82,7 +81,7 @@ public abstract class EditorDialog : Window
     }
 
     protected static void Label(Panel panel, string text) =>
-        panel.Children.Add(new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,9,0,4) });
+        panel.Children.Add(new TextBlock { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0,9,0,4) });
 
     internal static Button Command(Panel panel, string caption, Action execute)
     {
@@ -101,13 +100,13 @@ public abstract class EditorDialog : Window
         row.Children.Add(box);
         void Step(int delta)
         {
-            int.TryParse(box.Text, out var value);
+            int.TryParse(box.Text ?? "", out var value);
             box.Text = Math.Clamp((long)value + delta, 1, max).ToString();
         }
         Command(row, "−", () => Step(-1));
         Command(row, "+", () => Step(1));
         box.TextChanged += (_, _) => Refresh();
-        return () => NativeAction.Positive(box.Text, max);
+        return () => NativeAction.Positive(box.Text ?? "", max);
     }
 
     protected Func<string> Segment(Panel panel, string caption, string[] options, string selected,
@@ -121,7 +120,13 @@ public abstract class EditorDialog : Window
         {
             var pill = new RadioButton { Content = display?.Invoke(option) ?? option, GroupName = group,
                 IsChecked = option == selected, Margin = new Thickness(0,3,14,3) };
-            pill.Checked += (_, _) => { selected = option; changed?.Invoke(option); Refresh(); };
+            pill.IsCheckedChanged += (_, _) =>
+            {
+                if (pill.IsChecked != true) return;
+                selected = option;
+                changed?.Invoke(option);
+                Refresh();
+            };
             row.Children.Add(pill);
         }
         return () => selected;
@@ -135,10 +140,11 @@ public abstract class EditorDialog : Window
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = name, Margin = new Thickness(3) });
             foreach (var role in Document.LayerRoles(name))
-                row.Children.Add(new Border { Background = (Brush)FindResource("Hover"), CornerRadius = new CornerRadius(5),
+                row.Children.Add(new Border { Background = StudioTheme.Brush("Hover"), CornerRadius = new CornerRadius(5),
                     Margin = new Thickness(3,1,0,1), Padding = new Thickness(5,1,5,1), Child = new TextBlock { Text = role } });
-            selector.Items.Add(new ComboBoxItem { Content = row, Tag = name, IsSelected = name == initial });
+            selector.Items.Add(new ComboBoxItem { Content = row, Tag = name });
         }
+        selector.SelectedItem = selector.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, initial));
         selector.SelectionChanged += (_, _) => Refresh();
         panel.Children.Add(selector);
         return () => (string?)((ComboBoxItem?)selector.SelectedItem)?.Tag ?? throw new FormatException("Select a layer.");
@@ -147,12 +153,12 @@ public abstract class EditorDialog : Window
     protected Func<string> ActionField(Panel panel, string caption, string initial)
     {
         Label(panel, caption);
-        var button = new Button { Content = initial, ToolTip = "Choose action", HorizontalContentAlignment = HorizontalAlignment.Left };
+        var button = new Button { Content = initial, HorizontalContentAlignment = HorizontalAlignment.Left };
         panel.Children.Add(button);
-        button.Click += (_, _) =>
+        button.Click += async (_, _) =>
         {
-            var picker = new ActionEditor(Document, initial, BeforeAlias) { Owner = this };
-            if (picker.ShowDialog() != true) return;
+            var picker = new ActionEditor(Document, initial, BeforeAlias);
+            if (await picker.ShowDialog<bool>(this) != true) return;
             Document = picker.Document;
             button.Content = initial = picker.Result;
             Refresh();

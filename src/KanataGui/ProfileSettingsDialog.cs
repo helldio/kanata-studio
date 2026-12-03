@@ -1,10 +1,12 @@
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Controls;
 using KanataGui.Core;
 
 namespace KanataGui;
 
-internal sealed class ProfileSettingsDialog : Window
+internal sealed class ProfileSettingsDialog : StudioDialog
 {
     private sealed record AltGrOption(string Label, string? Value);
 
@@ -16,7 +18,7 @@ internal sealed class ProfileSettingsDialog : Window
         Title = "Profile Settings";
         Width = 480;
         SizeToContent = SizeToContent.Height;
-        ResizeMode = ResizeMode.NoResize;
+        CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var panel = new StackPanel { Margin = new Thickness(20) };
@@ -29,7 +31,7 @@ internal sealed class ProfileSettingsDialog : Window
         ];
         var selector = new ComboBox
         {
-            ItemsSource = options, DisplayMemberPath = nameof(AltGrOption.Label),
+            ItemsSource = options, DisplayMemberBinding = new Avalonia.Data.Binding(nameof(AltGrOption.Label)),
             SelectedItem = options.FirstOrDefault(option => option.Value == document.WindowsAltGr)
         };
         panel.Children.Add(new Label { Content = "Windows _AltGr Handling (windows-altgr)", Target = selector, Padding = new Thickness(0,0,0,6) });
@@ -48,7 +50,7 @@ internal sealed class ProfileSettingsDialog : Window
         {
             if (selector.SelectedItem is not AltGrOption option) return;
             Document = document.SetWindowsAltGr(option.Value);
-            DialogResult = true;
+            Close(true);
         };
     }
 }

@@ -1,6 +1,12 @@
 # Kanata Studio development handoff
 
-## Current checkpoint
+## Avalonia checkpoint
+
+Kanata Studio now builds as an Avalonia 11 desktop app targeting `net10.0`. It runs on Windows and on Linux through X11, including XWayland on Wayland desktops. The editor retains the native profile model in `KanataGui.Core` and uses Windows and Linux implementations of `IKanataRuntimeService` for engine selection and launch. The key inspector, action palette, settings and process log work with the portable editor. The Linux startup dialog uses the existing XDG registration adapter.
+
+The .NET 10.0.204 solution build finished with zero warnings and errors on Windows and Debian under WSL. The console harness passed through `dotnet test` on both platforms. Kanata 1.12.0 returned exit 0 and `config file is valid` for the profile with a destination-relative include. The invalid action and missing include returned exit 1 with `Unknown key/action: not-a-kanata-action` and `Referenced unknown alias copy`. These checks used temporary paths containing spaces and Unicode. The Linux desktop window opened through WSLg's XWayland server. Its account lacked access to `/dev/uinput`, so the launch check reported the permission issue without spawning the probe remapper. Physical remapping and a graphical sign-in remain manual checks.
+
+## Previous WPF checkpoint
 
 The dark WPF workspace groups file, definition and runtime commands. Direct Save validates a sibling candidate and checks the saved baseline before replacing an existing file. Layer duplication, reference-aware rename and confirmed deletion operate on native spans. Four keyboard projections retain the original source indices, including overflow keys. The status bar distinguishes the editor's document from the running snapshot and displays recent output from the owned process.
 

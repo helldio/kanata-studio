@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Surface" Color="#1E1E1E"/>
+    <SolidColorBrush x:Key="Panel" Color="#252526"/>
+    <SolidColorBrush x:Key="Line" Color="#333333"/>
+    <SolidColorBrush x:Key="Cap" Color="#2D2D30"/>
+    <SolidColorBrush x:Key="Hover" Color="#3E3E42"/>
+    <SolidColorBrush x:Key="Ink" Color="#F3F4F5"/>
+    <SolidColorBrush x:Key="Muted" Color="#B4B6BE"/>
+    <SolidColorBrush x:Key="Accent" Color="#89C4FA"/>
+    <SolidColorBrush x:Key="Success" Color="#95DEAB"/>
+    <SolidColorBrush x:Key="Warning" Color="#F5C375"/>
+    <SolidColorBrush x:Key="Danger" Color="#FFA49F"/>
+    <SolidColorBrush x:Key="RunningFill" Color="#224230"/>
+    <SolidColorBrush x:Key="ErrorFill" Color="#492D2F"/>
+    <SolidColorBrush x:Key="WarningFill" Color="#493B29"/>
+    <SolidColorBrush x:Key="TH" Color="#BAA9ED"/>
+    <SolidColorBrush x:Key="TD" Color="#A4CDF4"/>
+    <SolidColorBrush x:Key="M" Color="#EDC694"/>
+    <SolidColorBrush x:Key="LYR" Color="#99D4C3"/>
+    <SolidColorBrush x:Key="OVR" Color="#EBA7BB"/>
+
+</ResourceDictionary>

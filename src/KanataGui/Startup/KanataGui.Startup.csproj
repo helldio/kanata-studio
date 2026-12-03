@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../ProfileFiles.cs" Link="ProfileFiles.cs" />
+    <Compile Include="../KanataRuntimeService.cs;../KanataRun.cs" />
     <InternalsVisibleTo Include="KanataGui" />
     <ProjectReference Include="../../KanataGui.Core/KanataGui.Core.csproj" />
   </ItemGroup>

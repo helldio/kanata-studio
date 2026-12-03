@@ -1,12 +1,14 @@
-using System.Windows;
-using System.Windows.Controls;
+using Avalonia;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Controls;
 using KanataGui.Core;
 
 namespace KanataGui;
 
 internal sealed class AliasEditor : EditorDialog
 {
-    public string AliasName => _name.Text.Trim();
+    public string AliasName => (_name.Text ?? "").Trim();
     private readonly TextBox _name;
     private readonly Func<string> _action;
     private readonly bool _create;
@@ -62,7 +64,7 @@ internal sealed class ChordEditor : EditorDialog
 
 internal enum DefinitionGroup { Combos, TapDance, Macros, Overrides, Aliases }
 
-internal sealed class ProfileEditors : Window
+internal sealed class ProfileEditors : StudioDialog
 {
     private sealed record Entry(string Label, string Action, int Index, int? Layer = null)
     {
@@ -84,7 +86,7 @@ internal sealed class ProfileEditors : Window
         DockPanel.SetDock(buttons, Dock.Bottom);
         layout.Children.Add(buttons);
         var preview = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 100,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
+            FontFamily = new FontFamily("monospace") };
         var expander = new Expander { Header = "Kanata preview", Content = preview };
         DockPanel.SetDock(expander, Dock.Bottom);
         layout.Children.Add(expander);
@@ -95,15 +97,15 @@ internal sealed class ProfileEditors : Window
             entries.ItemsSource = List(group).ToArray();
             entries.SelectedIndex = Math.Min(Math.Max(0, index), entries.Items.Count - 1);
         }
-        void Edit(bool create)
+        async Task EditAsync(bool create)
         {
             var entry = entries.SelectedItem as Entry;
             if (!create && entry == null) return;
             int selected = entries.SelectedIndex;
             if (!create && entry!.Layer is int layer)
             {
-                var picker = new ActionEditor(Document, entry.Action) { Owner = this };
-                if (picker.ShowDialog() != true) return;
+                var picker = new ActionEditor(Document, entry.Action);
+                if (await picker.ShowDialog<bool>(this) != true) return;
                 Document = picker.Document.Assign(layer, entry.Index, picker.Result);
             }
             else
@@ -117,8 +119,7 @@ internal sealed class ProfileEditors : Window
                 };
                 EditorDialog dialog = group == DefinitionGroup.Combos ? new ChordEditor(Document, create ? null : entry!.Index) :
                     new AliasEditor(Document, create ? null : Document.Aliases[entry!.Index], initialAction: seed);
-                dialog.Owner = this;
-                if (dialog.ShowDialog() != true) return;
+                if (await dialog.ShowDialog<bool>(this) != true) return;
                 Document = dialog.Document;
                 if (create && dialog is AliasEditor alias)
                 {
@@ -130,8 +131,8 @@ internal sealed class ProfileEditors : Window
             }
             Reload(create ? entries.Items.Count : selected);
         }
-        EditorDialog.Command(buttons, group == DefinitionGroup.Combos ? "Create combo…" : "Create alias…", () => Edit(true));
-        var edit = EditorDialog.Command(buttons, "Edit…", () => Edit(false));
+        EditorDialog.Command(buttons, group == DefinitionGroup.Combos ? "Create combo…" : "Create alias…", async () => await EditAsync(true));
+        var edit = EditorDialog.Command(buttons, "Edit…", async () => await EditAsync(false));
         Button? delete = null;
         if (group == DefinitionGroup.Combos) delete = EditorDialog.Command(buttons, "Delete", () =>
         {
@@ -147,8 +148,8 @@ internal sealed class ProfileEditors : Window
             if (delete != null) delete.IsEnabled = edit.IsEnabled;
         }
         entries.SelectionChanged += (_, _) => Selection();
-        entries.MouseDoubleClick += (_, _) => Edit(false);
-        EditorDialog.Command(buttons, "_Apply", () => DialogResult = true);
+        entries.DoubleTapped += async (_, _) => await EditAsync(false);
+        EditorDialog.Command(buttons, "_Apply", () => Close(true));
         buttons.Children.Add(new Button { Content = "Cancel", IsCancel = true });
         Reload(0);
         Selection();
