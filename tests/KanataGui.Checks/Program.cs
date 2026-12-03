@@ -271,7 +271,8 @@ internal static partial class Program
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext());
         string folder = Directory.CreateTempSubdirectory("Studio window ").FullName;
         var startup = new LoginStartup(OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux, folder);
-        var window = new MainWindow(startup, engine, new WindowsKanataRuntime()) { ShowInTaskbar = false, ShowActivated = false };
+        var layouts = new PhysicalLayoutCatalog(Path.Combine(AppContext.BaseDirectory, "layouts"), Path.Combine(folder, "layouts"));
+        var window = new MainWindow(startup, engine, new WindowsKanataRuntime(), layouts) { ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         Require(window.Title!.StartsWith("kanata.kbd"), "New profile has the wrong default name.");
         var keyboard = window.FindControl<Grid>("Keyboard")!;

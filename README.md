@@ -28,7 +28,9 @@ Invalid action syntax and invalid or duplicate layer names show an inline messag
 
 ### Keyboard view and layers
 
-**Physical layout** arranges the keys from the file's `defsrc`. Unmapped keys show their physical name on a dimmer keycap. Click one and apply a binding to add it to `defsrc`. Other layers receive a transparent action (`_`). Choose **ANSI 60%**, **ANSI 75% / ThinkPad**, **ANSI TKL (80%)**, **ANSI Full-size (100%)**, **ABNT2 / ISO**, **ABNT2 75%**, **ABNT2 Full-size (100%)**, **ThinkPad ABNT**, or **Split / Ortho Grid**. Opening a profile with ISO and numpad keys selects **ABNT2 Full-size (100%)**. With ISO keys alone it selects **ABNT2 / ISO**. The split view has a six-unit left half, a one-unit gap, and an eight-unit right half, with 5/T/G/B on the left and 6/Y/H/N on the right. Both Space thumb keys edit the same source binding. ABNT2 Full-size uses the Brazilian 107-key numpad with separate kp. and kp, keys. Extra keys appear under **Custom keys**, with vertical scrolling when needed. The canvas scales to the available space. The main window has a minimum size of 580 × 660. Changing the view preserves the source order, layer bindings, and saved text.
+**Physical layout** arranges the keys from the file's `defsrc`. Unmapped keys appear on dimmer keycaps. Click one and apply a binding to add it to `defsrc`. Other layers receive a transparent action (`_`). Studio includes ANSI 60%, ANSI 65%, ANSI 75% / ThinkPad, ANSI TKL (80%), ANSI Full-size (100%), ABNT2 / ISO, ABNT2 75%, ABNT2 Full-size (100%), ThinkPad ABNT, and Split / Ortho Grid. Opening a profile with ISO and numpad keys selects **ABNT2 Full-size (100%)**. With ISO keys alone it selects **ABNT2 / ISO**.
+
+Split / Ortho Grid has a six-unit left half, a one-unit gap, and an eight-unit right half, with 5/T/G/B on the left and 6/Y/H/N on the right. Both Space thumb keys edit the same source binding. ABNT2 Full-size uses the Brazilian 107-key numpad with separate `kp.` and `kp,` keys. The keyboard scales to the available space, including at the 580 × 660 minimum window size. Keys outside the selected layout appear under **Custom keys**, with vertical scrolling when needed. Changing the physical layout preserves source order, bindings, and saved text.
 
 Select **ThinkPad ABNT** manually for the Brazilian ThinkPad with Ctrl before Fn, the stepped Enter, and PgUp and PgDn beside the Up arrow. The bottom-row / ? ° key uses Kanata source `ro`. The cap marked ; : uses source `/`. Hover over a cap to see its full binding and any secondary function-row legend. Fn, the fingerprint reader, and the TrackPoint appear as hardware indicators. Platform-specific key events depend on the keyboard firmware and Kanata backend.
 
@@ -45,6 +47,72 @@ Open **Settings** and choose **Profile Settings…** to edit the profile's globa
 Use **Kanata default** to remove an explicit value and let the installed engine choose its default. Options such as input device lists show an example in their native syntax. Invalid draft values disable **Apply** and identify the setting that needs correction. **Apply** keeps the changes in the editor, and **Cancel** discards the draft. Use **Edit profile source…** when a template generates the `defcfg` option pairs. **Save**, **Export**, and **Run** check the result against the selected Kanata build. Platform and backend requirements appear next to the relevant options. [Kanata profile options](https://github.com/jtroo/kanata/blob/v1.12.0/docs/config.adoc#defcfg-options)
 
 **Source** in the toolbar opens the current draft as native `.kbd` text with line numbers. **Validate** checks the draft with the selected Kanata executable; **Use edits** checks it again before applying it to the visual editor. Relative includes resolve beside the opened profile. **Edit profile source…** in Profile Settings opens the settings draft in the same editor. Use it to define sequences and virtual keys, add includes, or edit newer directives. **Use edits** returns the source to the settings draft. The visual editor requires a main-file `defsrc` and a positional `deflayer`. [Kanata configuration guide](https://jtroo.github.io/config.html)
+
+### Custom physical layouts
+
+Choose **Import...** beside **Physical layout**, then open a UTF-8 JSON layout file. Studio validates it, installs a personal copy, and selects it for the current profile. If the filename, layout ID, or display name is already in use, Studio appends a numeric suffix to the conflicting value. Import errors appear below the keyboard. Opening or creating another profile selects an inferred built-in layout, and the imported layout remains available in the selector.
+
+Studio also discovers JSON files when it starts. Put personal layouts in `%AppData%\KanataStudio\layouts` on Windows or `$XDG_CONFIG_HOME/kanata-studio/layouts` on Linux. If `XDG_CONFIG_HOME` has no absolute path, use `~/.config/kanata-studio/layouts`. You can also place JSON files in the `layouts/` directory beside the executable. Personal layouts take precedence over app-local custom layouts with the same ID. Built-in IDs are reserved. Studio falls back to the embedded preset if a shipped JSON file is missing or invalid. To remove a personal layout, delete its installed JSON file and reopen Studio.
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name` | A unique, case-insensitive layout ID and a display name. Both must be nonempty strings. |
+| `description` | Optional description. |
+| `keys` | One or more key objects. Each ordinary key has a `keyCode` matching a single Kanata `defsrc` token, such as `;` or `spc`. Kanata resolves those names when checking the profile, including names defined by `deflocalkeys`. |
+| `label`, `secondaryLabel` | Optional printed cap legend and tooltip detail. For example, a cap can display `ç` while its source token is `;`. |
+| `x`, `y`, `w`, `h` | Key origin and dimensions in key units (`u`). X increases to the right and Y increases down. Fractional and negative coordinates are accepted. Width and height must be positive. |
+| `isoEnter` | Optional L-shaped Enter. Set `h` above 1 and set `topWidth` to `w`. The narrower, positive `bottomWidth` starts 1u down and aligns to the right edge. |
+| `aliases` | Optional additional source names for a position. Repeating a `keyCode` lets multiple caps share a source binding. |
+| `component` | Optional passive hardware marker (`fn`, `fingerprintReader`, or `trackPoint`). Leave out `keyCode`, `aliases`, and `isoEnter` for a passive component. |
+| `splitBackspace` | Optional alternate first row. `topRow` replaces keys starting between 0u and 1u on Y when at least one source name in every group in `whenSourceHas` is present. See `layouts/ansi-60.json`. |
+
+Save this 36-key Corne-style example as `corne-36.json` and import it. Use the key codes that appear in your own profile's `defsrc` if your keyboard firmware sends different keys.
+
+```json
+{
+  "id": "corne-36",
+  "name": "Corne-style 36-key split",
+  "description": "Two staggered halves with three thumb keys each.",
+  "keys": [
+    {"keyCode": "q", "x": 0, "y": 0.45, "w": 1, "h": 1},
+    {"keyCode": "w", "x": 1, "y": 0.25, "w": 1, "h": 1},
+    {"keyCode": "e", "x": 2, "y": 0, "w": 1, "h": 1},
+    {"keyCode": "r", "x": 3, "y": 0.15, "w": 1, "h": 1},
+    {"keyCode": "t", "x": 4, "y": 0.3, "w": 1, "h": 1},
+    {"keyCode": "y", "x": 7, "y": 0.3, "w": 1, "h": 1},
+    {"keyCode": "u", "x": 8, "y": 0.15, "w": 1, "h": 1},
+    {"keyCode": "i", "x": 9, "y": 0, "w": 1, "h": 1},
+    {"keyCode": "o", "x": 10, "y": 0.25, "w": 1, "h": 1},
+    {"keyCode": "p", "x": 11, "y": 0.45, "w": 1, "h": 1},
+    {"keyCode": "a", "x": 0, "y": 1.45, "w": 1, "h": 1},
+    {"keyCode": "s", "x": 1, "y": 1.25, "w": 1, "h": 1},
+    {"keyCode": "d", "x": 2, "y": 1, "w": 1, "h": 1},
+    {"keyCode": "f", "x": 3, "y": 1.15, "w": 1, "h": 1},
+    {"keyCode": "g", "x": 4, "y": 1.3, "w": 1, "h": 1},
+    {"keyCode": "h", "x": 7, "y": 1.3, "w": 1, "h": 1},
+    {"keyCode": "j", "x": 8, "y": 1.15, "w": 1, "h": 1},
+    {"keyCode": "k", "x": 9, "y": 1, "w": 1, "h": 1},
+    {"keyCode": "l", "x": 10, "y": 1.25, "w": 1, "h": 1},
+    {"keyCode": ";", "x": 11, "y": 1.45, "w": 1, "h": 1},
+    {"keyCode": "z", "x": 0, "y": 2.45, "w": 1, "h": 1},
+    {"keyCode": "x", "x": 1, "y": 2.25, "w": 1, "h": 1},
+    {"keyCode": "c", "x": 2, "y": 2, "w": 1, "h": 1},
+    {"keyCode": "v", "x": 3, "y": 2.15, "w": 1, "h": 1},
+    {"keyCode": "b", "x": 4, "y": 2.3, "w": 1, "h": 1},
+    {"keyCode": "n", "x": 7, "y": 2.3, "w": 1, "h": 1},
+    {"keyCode": "m", "x": 8, "y": 2.15, "w": 1, "h": 1},
+    {"keyCode": ",", "x": 9, "y": 2, "w": 1, "h": 1},
+    {"keyCode": ".", "x": 10, "y": 2.25, "w": 1, "h": 1},
+    {"keyCode": "/", "x": 11, "y": 2.45, "w": 1, "h": 1},
+    {"keyCode": "lctl", "label": "Ctrl", "x": 2.5, "y": 3.6, "w": 1, "h": 1},
+    {"keyCode": "lalt", "label": "Alt", "x": 3.5, "y": 3.7, "w": 1, "h": 1},
+    {"keyCode": "spc", "label": "Space", "x": 4.5, "y": 3.8, "w": 1, "h": 1},
+    {"keyCode": "ret", "label": "Enter", "x": 6.5, "y": 3.8, "w": 1, "h": 1},
+    {"keyCode": "ralt", "label": "Alt", "x": 7.5, "y": 3.7, "w": 1, "h": 1},
+    {"keyCode": "rctl", "label": "Ctrl", "x": 8.5, "y": 3.6, "w": 1, "h": 1}
+  ]
+}
+```
 
 ### Windows AltGr
 
@@ -118,9 +186,11 @@ dotnet run --project tests/KanataGui.Checks
 
 Both commands run the console harness. To supply a parser outside `PATH`, set `KANATA_TEST_EXECUTABLE` to the full path of a Kanata TTY executable, or pass the path after `--` when running the console harness directly. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable.
 
-The solution test command also generates 180 deterministic profiles across all nine keyboard presets. Each case checks the parsed model, exports through the real TTY parser, and compares UTF-8 bytes and the reopened document. A failing test identifies its preset and seed. The parser tests also exercise rejected edits and missing relative includes.
+The solution test command also generates 200 deterministic profiles across all ten keyboard presets. Each case checks the parsed model, exports through the real TTY parser, and compares UTF-8 bytes and the reopened document. A failing test identifies its preset and seed. The parser tests also exercise rejected edits and missing relative includes.
 
 The native preservation tests edit saved workstation and text-editing fixtures that use templates, conditional definitions, layer maps, virtual keys, and relative includes. They compare the saved bytes outside the edited binding and check the final files with Kanata. They also verify backup retention, failure recovery, and save conflicts.
+
+Physical layout tests compare the shipped JSON with the embedded presets, round-trip geometry and legends, and check custom layout discovery, import, and validation in temporary directories. The headless suite imports the documented Corne-style example and checks the cap positions and the profile text.
 
 The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
 
@@ -130,6 +200,7 @@ The Avalonia window owns the active immutable `Keymap`, selected layer, saved-te
 
 | Directory | Responsibility |
 | --- | --- |
+| `layouts/` | Shipped JSON physical keyboard layouts |
 | `src/KanataGui.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
 | `src/KanataGui/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
 | `src/KanataGui/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |

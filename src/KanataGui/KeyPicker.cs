@@ -56,7 +56,7 @@ internal sealed class KeyPicker : StackPanel
         foreach (var group in PhysicalLayout.Arrange(keys, PhysicalLayout.Infer(keys)))
         {
             int row = keyboard.RowDefinitions.Count;
-            keyboard.RowDefinitions.Add(new RowDefinition(KeyRowHeight, GridUnitType.Pixel));
+            keyboard.RowDefinitions.Add(new RowDefinition(group.Height * KeyRowHeight, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 if (placement.Index < 0) continue;

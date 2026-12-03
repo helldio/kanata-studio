@@ -1,5 +1,15 @@
 # Kanata Studio development handoff
 
+## JSON physical layout checkpoint
+
+Studio loads ten built-in layouts from JSON, including the new ANSI 65% preset and the existing ThinkPad ABNT. The same files are copied to the output directory and embedded in Core. The migration matched 782 positions from the original projector, including the ANSI 60% alternate row. ABNT2 caps have printed legends, and ISO Enter, shared Space, and ThinkPad passive hardware retain their geometry.
+
+**Import...** installs validated layouts in the user's configuration directory and selects the installed copy for the current profile. The README documents file discovery, collision handling, and a ready-to-use 36-key Corne-style layout. The headless import test verifies that all 36 caps fit at minimum size and that import preserves the profile text.
+
+The Windows .NET 10 build reported zero warnings and errors. The solution ran 239 synthetic, preservation, and layout tests and 44 Avalonia headless tests, plus the console harness. The regular and minimum-size PNGs were inspected directly for alignment, labels, and overlap. A Windows single-file probe using the production Core assembly loaded all ten presets from resources with no loose layout files. The native file picker remains a manual check.
+
+Kanata 1.12.0 TTY checked ANSI 65% and the Corne example with `--check --no-wait --cfg` under paths with spaces and a destination-relative include. The valid profiles returned exit 0 with `config file is valid`. Their deliberately invalid bindings returned exit 1 with `Unknown key/action: not-a-kanata-action`.
+
 ## Final keyboard layout checkpoint
 
 The split projection now fills X=0..6 and X=7..15, with 5/T/G/B on the left, 6/Y/H/N on the right, two shared 3u Space keys, and no center nubs filler. ABNT2 Full-size has 107 physical keys: separate one-row kp+ and kp. keys, a two-row kprt, and bottom kp,. The existing ISO Enter lower stem is 1.25u and Right Shift is 1.75u; regression checks confirm their right edges at X=15 for all three ABNT2 presets. Unmapped physical caps render at 0.45 opacity and remain clickable.

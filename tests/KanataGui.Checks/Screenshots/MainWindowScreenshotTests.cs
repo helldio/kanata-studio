@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using KanataGui.Core;
+using System.Text;
 using Xunit;
 using ChecksProgram = KanataGui.Checks.Program;
 
@@ -152,9 +153,7 @@ public sealed class MainWindowScreenshotTests
     {
         using var studio = new StudioWindow(height: 760);
         var window = studio.Window;
-        Control<ComboBox>(window, "Preset").SelectedIndex = 1;
-        Dispatcher.UIThread.RunJobs();
-        window.UpdateLayout();
+        SelectPreset(window, "ANSI 75% / ThinkPad");
         var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
         var functionKeys = keys.Where(key => Grid.GetRow(key) == 0).ToArray();
         Assert.Contains(functionKeys, key => Avalonia.Automation.AutomationProperties.GetName(key) == "esc → Unmapped");
@@ -172,7 +171,7 @@ public sealed class MainWindowScreenshotTests
         var window = studio.Window;
         var preset = Control<ComboBox>(window, "Preset");
         Assert.Equal("ANSI Full-size (100%)", preset.SelectedItem?.ToString());
-        Assert.Equal(new[] { "ANSI 60%", "ANSI 75% / ThinkPad", "ANSI TKL (80%)", "ANSI Full-size (100%)",
+        Assert.Equal(new[] { "ANSI 60%", "ANSI 65%", "ANSI 75% / ThinkPad", "ANSI TKL (80%)", "ANSI Full-size (100%)",
             "ABNT2 / ISO", "ABNT2 75%", "ABNT2 Full-size (100%)", "ThinkPad ABNT", "Split / Ortho Grid" }, preset.Items.Select(item => item?.ToString()));
 
         var keyboard = Control<Grid>(window, "Keyboard");
@@ -225,13 +224,15 @@ public sealed class MainWindowScreenshotTests
         })
         {
             SelectPreset(studio.Window, preset);
+            var layout = Assert.IsType<PhysicalLayout>(Control<ComboBox>(studio.Window, "Preset").SelectedItem);
             var keyboard = Control<Grid>(studio.Window, "Keyboard");
             if (preset != "Split / Ortho Grid") AssertFunctionRow(keyboard);
             foreach (var unmapped in keyboard.Children.OfType<Button>().Where(button => Equals(button.Tag, -1)))
             {
                 Assert.Equal(0.45, unmapped.Opacity);
                 string nameOnly = AutomationProperties.GetName(unmapped)!.Split(" → ")[0];
-                Assert.Equal(nameOnly, Assert.Single(unmapped.GetVisualDescendants().OfType<TextBlock>()).Text);
+                string? label = layout.Keys.First(key => key.KeyCode == nameOnly).Label;
+                Assert.Equal(label ?? nameOnly, Assert.Single(unmapped.GetVisualDescendants().OfType<TextBlock>()).Text);
                 Assert.InRange(Assert.IsAssignableFrom<IBrush>(unmapped.Background).Opacity, 0.01, 0.99);
             }
             ScreenshotHelper.Capture(studio.Window, name);
@@ -240,6 +241,7 @@ public sealed class MainWindowScreenshotTests
 
     [AvaloniaTheory]
     [InlineData("ANSI 60%", "60")]
+    [InlineData("ANSI 65%", "65")]
     [InlineData("ANSI 75% / ThinkPad", "75")]
     [InlineData("ANSI TKL (80%)", "tkl")]
     [InlineData("ANSI Full-size (100%)", "fullsize")]
@@ -257,6 +259,22 @@ public sealed class MainWindowScreenshotTests
         var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
         Assert.Equal(Enumerable.Range(0, 106), keys.Select(key => Assert.IsType<int>(key.Tag)).Where(key => key >= 0).Distinct().Order());
         ScreenshotHelper.Capture(window, $"24-minimum-layout-{name}.png");
+    }
+
+    [AvaloniaFact]
+    public void Ansi65ShowsAllSixtyEightKeysAtMinimumWindowSize()
+    {
+        var layout = PhysicalLayoutCatalog.GetEmbedded(LayoutPreset.Ansi65);
+        string keys = string.Join(' ', layout.Keys.Select(key => key.KeyCode));
+        using var studio = new StudioWindow(Keymap.Parse($"(defsrc {keys})(deflayer base {keys})"));
+        var window = studio.Window;
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        SelectPreset(window, layout.Name);
+        var caps = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
+        Assert.Equal(Enumerable.Range(0, 68), caps.Select(cap => Assert.IsType<int>(cap.Tag)).Order());
+        AssertKeyboardFits(window, caps);
+        ScreenshotHelper.Capture(window, "34-minimum-layout-ansi-65.png");
     }
 
     [AvaloniaTheory]
@@ -344,6 +362,63 @@ public sealed class MainWindowScreenshotTests
         Assert.All(spaces, button => Assert.Same(StudioTheme.Brush("Accent"), button.BorderBrush));
     }
 
+    [AvaloniaFact]
+    public async Task ImportSelectsTheDocumentedSplitAndKeepsEveryCapReachable()
+    {
+        string readme = File.ReadAllText(Path.Combine(ScreenshotHelper.FindRepositoryDirectory(), "README.md"))
+            .ReplaceLineEndings("\n");
+        const string marker = "\n```json\n";
+        int markerAt = readme.IndexOf(marker, StringComparison.Ordinal);
+        Assert.True(markerAt >= 0);
+        int start = markerAt + marker.Length;
+        int end = readme.IndexOf("\n```", start, StringComparison.Ordinal);
+        byte[] json = Encoding.UTF8.GetBytes(readme[start..end]);
+        var layout = PhysicalLayoutSerializer.Read(json);
+        string keys = string.Join(' ', layout.Keys.Select(key => key.KeyCode));
+        var document = Keymap.Parse($"(defcfg process-unmapped-keys no)\n;; Keep my profile\n(defsrc {keys})\n(deflayer base {keys})\n");
+        using var studio = new StudioWindow(document);
+        var window = studio.Window;
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+
+        using var source = new MemoryStream(json);
+        await window.ImportPhysicalLayout(source, "custom split.json");
+        var selector = Control<ComboBox>(window, "Preset");
+        var selected = Assert.IsType<PhysicalLayout>(selector.SelectedItem);
+        Assert.Equal("corne-36", selected.Id);
+        Assert.Contains("Imported physical layout", Control<TextBlock>(window, "Status").Text);
+        var installed = Assert.Single(Directory.GetFiles(Path.Combine(studio.DirectoryPath, "layouts"), "*.json"));
+        Assert.Equal(json, File.ReadAllBytes(installed));
+
+        var keyboard = Control<Grid>(window, "Keyboard");
+        var caps = keyboard.Children.OfType<Button>().ToArray();
+        Assert.Equal(Enumerable.Range(0, 36), caps.Select(cap => Assert.IsType<int>(cap.Tag)).Order());
+        window.UpdateLayout();
+        AssertKeyboardFits(window, caps);
+        Assert.True(Keycaps(keyboard, "q").Single().Bounds.Y > Keycaps(keyboard, "e").Single().Bounds.Y);
+        var bounds = caps.Select(cap => LayoutAuditor.BoundsIn(cap, keyboard)).ToArray();
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.All(bounds.Take(i), other => Assert.False(bounds[i].Intersects(other)));
+        ScreenshotHelper.Capture(window, "33-minimum-layout-imported-corne.png");
+
+        var q = Keycaps(keyboard, "q").Single();
+        PointerClick(window, q);
+        Assert.Equal("base / q    →    q", Control<TextBlock>(window, "SelectedBinding").Text);
+
+        PointerClick(window, Control<Button>(window, "SourceButton"));
+        var editor = Assert.Single(window.OwnedWindows.OfType<NativeProfileDialog>());
+        Assert.Equal(document.Text, editor.Document.Text);
+        editor.Close();
+
+        using var invalid = new MemoryStream(Encoding.UTF8.GetBytes("""{"id":"broken","name":"Broken","keys":[]}"""));
+        await window.ImportPhysicalLayout(invalid, "invalid split.json");
+        Assert.Same(selected, selector.SelectedItem);
+        string? status = Control<TextBlock>(window, "Status").Text;
+        Assert.Contains("invalid split.json", status);
+        Assert.Contains("at least one key", status);
+        Assert.Single(Directory.GetFiles(Path.Combine(studio.DirectoryPath, "layouts")));
+    }
+
     private static IEnumerable<Button> Keycaps(Grid keyboard, string name) =>
         keyboard.Children.OfType<Button>().Where(button => AutomationProperties.GetName(button)?.StartsWith(name + " → ") == true);
 
@@ -375,7 +450,7 @@ public sealed class MainWindowScreenshotTests
         var window = studio.Window;
         try
         {
-            Control<ComboBox>(window, "Preset").SelectedIndex = 1;
+            SelectPreset(window, "ANSI 75% / ThinkPad");
             var keyboard = Control<Grid>(window, "Keyboard");
             var functionKey = keyboard.Children.OfType<Button>().Single(key =>
                 Avalonia.Automation.AutomationProperties.GetName(key) == "f1 → Unmapped");
@@ -570,7 +645,9 @@ public sealed class MainWindowScreenshotTests
         {
             var platform = OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux;
             var startup = new LoginStartup(platform, _directory.FullName);
-            Window = new MainWindow(startup, ChecksProgram.ProbeExecutable, new ChecksProgram.ProbeKanataRuntime())
+            var catalog = new PhysicalLayoutCatalog(Path.Combine(_directory.FullName, "app layouts"),
+                Path.Combine(_directory.FullName, "layouts"));
+            Window = new MainWindow(startup, ChecksProgram.ProbeExecutable, new ChecksProgram.ProbeKanataRuntime(), catalog)
             {
                 Height = height
             };

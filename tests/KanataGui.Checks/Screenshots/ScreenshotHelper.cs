@@ -16,7 +16,7 @@ internal static class ScreenshotHelper
         Assert.True(size.Width > 0 && size.Height > 0, "The window has no drawable area.");
         LayoutAuditor.AssertFits(window, fileName);
 
-        string directory = FindOutputDirectory();
+        string directory = Path.Combine(FindRepositoryDirectory(), "artifacts", "screenshots");
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, fileName);
         using var frame = new RenderTargetBitmap(size, new Vector(96, 96));
@@ -29,12 +29,12 @@ internal static class ScreenshotHelper
         Assert.Equal(size, decoded.PixelSize);
     }
 
-    private static string FindOutputDirectory()
+    internal static string FindRepositoryDirectory()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "KanataGui.slnx")))
-                return Path.Combine(directory.FullName, "artifacts", "screenshots");
+                return directory.FullName;
         }
 
         throw new DirectoryNotFoundException("Could not find KanataGui.slnx above the test output directory.");

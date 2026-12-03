@@ -15,29 +15,14 @@ namespace KanataGui;
 
 public partial class MainWindow : Window
 {
-    private sealed record LayoutOption(LayoutPreset Preset, string Label)
-    {
-        public override string ToString() => Label;
-    }
-
-    private static readonly LayoutOption[] LayoutOptions =
-    [
-        new(LayoutPreset.Ansi60, "ANSI 60%"),
-        new(LayoutPreset.Ansi75, "ANSI 75% / ThinkPad"),
-        new(LayoutPreset.Tenkeyless, "ANSI TKL (80%)"),
-        new(LayoutPreset.FullSize, "ANSI Full-size (100%)"),
-        new(LayoutPreset.Iso, "ABNT2 / ISO"),
-        new(LayoutPreset.Abnt2_75, "ABNT2 75%"),
-        new(LayoutPreset.Abnt2FullSize, "ABNT2 Full-size (100%)"),
-        new(LayoutPreset.ThinkPadAbnt, "ThinkPad ABNT"),
-        new(LayoutPreset.Split, "Split / Ortho Grid")
-    ];
+    private static readonly FilePickerFileType LayoutJson = new("Physical layouts") { Patterns = ["*.json"] };
 
     private Keymap _document = Keymap.Create();
     private Keymap _saved;
     private string? _path;
     private string? _engine;
     private readonly IKanataRuntimeService _runtime;
+    private readonly PhysicalLayoutCatalog _layouts;
     private bool _busy;
     private readonly LoginStartup _startup;
     private string? _loginError;
@@ -54,18 +39,22 @@ public partial class MainWindow : Window
 
     public MainWindow(LoginStartup startup) : this(startup, null) { }
 
-    internal MainWindow(LoginStartup startup, string? engine, IKanataRuntimeService? runtime = null)
+    internal MainWindow(LoginStartup startup, string? engine, IKanataRuntimeService? runtime = null,
+        PhysicalLayoutCatalog? layouts = null)
     {
         _startup = startup;
         _runtime = runtime ?? KanataRuntimeService.Current;
+        _layouts = layouts ?? new(Path.Combine(AppContext.BaseDirectory, "layouts"), UserLayoutsDirectory());
         _saved = _document;
         InitializeComponent();
         var registered = _startup.Inspect().Target?.Binary;
         _engine = engine ?? (OperatingSystem.IsWindows() ? LoginStartup.Companion(registered, gui: false) : registered)
             ?? _runtime.FindExecutable();
         AddHandler(KeyDownEvent, HandleShortcuts, RoutingStrategies.Tunnel);
-        Preset.ItemsSource = LayoutOptions;
+        var catalog = _layouts.Load();
+        Preset.ItemsSource = catalog.Layouts;
         ShowDocument(_document, null);
+        if (catalog.Diagnostics.Count > 0) Status.Text = string.Join(Environment.NewLine, catalog.Diagnostics);
         _logTimer.Tick += (_, _) => RefreshLog();
         Closed += (_, _) => _logTimer.Stop();
         Activated += (_, _) => ShowLogin();
@@ -130,11 +119,81 @@ public partial class MainWindow : Window
     }
     private void PresetChanged(object? sender, SelectionChangedEventArgs e) => DrawKeyboard();
 
-    private void SelectInferredPreset()
+    private void WorkspaceToolbarResized(object? sender, SizeChangedEventArgs e)
     {
-        var inferred = PhysicalLayout.Infer(_document.Keys);
-        Preset.SelectedItem = LayoutOptions.Single(option => option.Preset == inferred);
+        bool compact = e.NewSize.Width < 900;
+        Grid.SetRow(LayerCommands, compact ? 1 : 0);
+        Grid.SetColumn(LayerCommands, compact ? 0 : 1);
+        Grid.SetColumnSpan(LayerCommands, compact ? 3 : 1);
     }
+
+    private static string UserLayoutsDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify), "KanataStudio", "layouts");
+        string? xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        string root = Path.IsPathFullyQualified(xdg ?? "") ? xdg! :
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+        return Path.Combine(root, "kanata-studio", "layouts");
+    }
+
+    private async void PickPhysicalLayout(object? sender, RoutedEventArgs e)
+    {
+        ImportLayoutButton.IsEnabled = false;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Import physical layout",
+                FileTypeFilter = [LayoutJson]
+            });
+            using var file = files.FirstOrDefault();
+            if (file == null) return;
+            await using var source = await file.OpenReadAsync();
+            await ImportPhysicalLayout(source, file.Name);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            Status.Text = $"Could not open the physical layout. {error.Message}";
+        }
+        finally { ImportLayoutButton.IsEnabled = true; }
+    }
+
+    internal async Task ImportPhysicalLayout(Stream source, string fileName)
+    {
+        try
+        {
+            var (imported, snapshot) = await Task.Run(() =>
+            {
+                var layout = _layouts.Import(source);
+                return (layout, _layouts.Load());
+            });
+            var installed = snapshot.Layouts.FirstOrDefault(layout =>
+                string.Equals(layout.Id, imported.Id, StringComparison.OrdinalIgnoreCase))
+                ?? throw new IOException("The installed layout could not be read back.");
+            Preset.ItemsSource = snapshot.Layouts;
+            Preset.SelectedItem = installed;
+            Status.Text = $"Imported physical layout '{imported.Name}'.";
+            if (snapshot.Diagnostics.Count > 0)
+                Status.Text += Environment.NewLine + string.Join(Environment.NewLine, snapshot.Diagnostics);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException)
+        {
+            Status.Text = $"Could not import physical layout '{fileName}'. {error.Message}";
+        }
+    }
+
+    private void SelectInferredPreset(bool keepCustom = false)
+    {
+        if (keepCustom && Preset.SelectedItem is PhysicalLayout current && !PhysicalLayoutCatalog.IsBuiltIn(current.Id)) return;
+        var inferred = PhysicalLayout.Infer(_document.Keys);
+        SelectLayout(PhysicalLayoutCatalog.GetId(inferred));
+    }
+
+    private void SelectLayout(string id) =>
+        Preset.SelectedItem = Preset.Items.OfType<PhysicalLayout>().Single(layout =>
+            string.Equals(layout.Id, id, StringComparison.OrdinalIgnoreCase));
 
     private void DrawKeyboard()
     {
@@ -142,12 +201,14 @@ public partial class MainWindow : Window
         if (Keyboard == null) return;
         Keyboard.Children.Clear();
         Keyboard.RowDefinitions.Clear();
-        if (layer < 0 || layer >= _document.LayerNames.Count || Preset.SelectedItem is not LayoutOption layout) return;
+        if (layer < 0 || layer >= _document.LayerNames.Count || Preset.SelectedItem is not PhysicalLayout layout) return;
         int savedLayer = _saved.Keys.SequenceEqual(_document.Keys)
             ? _saved.LayerNames.ToList().IndexOf(_document.LayerNames[layer]) : -1;
         const double unit = 64;
-        var rows = PhysicalLayout.Arrange(_document.Keys, layout.Preset);
-        BoardScroll.VerticalScrollBarVisibility = layout.Preset == LayoutPreset.Split || rows.Any(row => row.IsCustom)
+        var rows = layout.Arrange(_document.Keys);
+        bool customLayout = !PhysicalLayoutCatalog.IsBuiltIn(layout.Id);
+        BoardScroll.VerticalScrollBarVisibility = string.Equals(layout.Id, PhysicalLayoutCatalog.GetId(LayoutPreset.Split),
+            StringComparison.OrdinalIgnoreCase) || rows.Any(row => row.IsCustom)
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         bool custom = false;
         foreach (var group in rows)
@@ -162,7 +223,7 @@ public partial class MainWindow : Window
                 custom = true;
             }
             int row = Keyboard.RowDefinitions.Count;
-            Keyboard.RowDefinitions.Add(new RowDefinition(unit, GridUnitType.Pixel));
+            Keyboard.RowDefinitions.Add(new RowDefinition(group.Height * unit, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 if (placement.Component != PhysicalComponent.Key)
@@ -179,7 +240,7 @@ public partial class MainWindow : Window
                 bool modified = !unmapped && (savedLayer < 0 || binding != _saved.Binding(savedLayer, index));
                 var grid = new Grid();
                 bool compact = placement.Height <= 0.5 && placement.Legend != null;
-                bool showLegendOnly = unmapped || (placement.Legend != null && binding == source);
+                bool showLegendOnly = unmapped || ((customLayout || placement.Legend != null) && binding == source);
                 bool showSource = !showLegendOnly && (placement.Height >= 1 || placement.Legend != null);
                 if (showSource)
                 {
@@ -432,7 +493,7 @@ public partial class MainWindow : Window
         if (sourceChanged)
         {
             _selectedKey = null;
-            SelectInferredPreset();
+            SelectInferredPreset(keepCustom: true);
         }
         Layers.ItemsSource = _document.LayerNames;
         int layerIndex = _document.LayerNames.ToList().IndexOf(selectedLayer ?? "");
@@ -450,7 +511,7 @@ public partial class MainWindow : Window
         string? selectedLayer = Layers.SelectedItem as string;
         bool sourceChanged = !_document.Keys.SequenceEqual(dialog.Document.Keys);
         _document = dialog.Document;
-        if (sourceChanged) { _selectedKey = null; SelectInferredPreset(); }
+        if (sourceChanged) { _selectedKey = null; SelectInferredPreset(keepCustom: true); }
         Layers.ItemsSource = _document.LayerNames;
         Layers.SelectedIndex = Math.Max(0, _document.LayerNames.ToList().IndexOf(selectedLayer ?? ""));
         DrawKeyboard();

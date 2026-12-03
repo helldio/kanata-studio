@@ -69,21 +69,32 @@
         <Grid x:Name="EditorArea" Margin="20,16,20,12">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Border Grid.Row="0" Background="{StaticResource Panel}" Padding="10,6" BorderThickness="1" BorderBrush="{StaticResource Line}" CornerRadius="7">
-                <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="Physical layout" Foreground="{StaticResource Muted}" FontSize="12"/>
-                    <ComboBox x:Name="Preset" AutomationProperties.Name="Physical layout" MinWidth="158" SelectionChanged="PresetChanged"/>
-                </StackPanel>
-                <WrapPanel VerticalAlignment="Center">
-                    <TextBlock Text="Layer" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <ComboBox x:Name="Layers" AutomationProperties.Name="Layer" MinWidth="145" MaxWidth="250" VerticalAlignment="Center" SelectionChanged="LayerChanged"/>
+                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" SizeChanged="WorkspaceToolbarResized">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Layer" Foreground="{StaticResource Muted}" FontSize="12"/>
+                        <ComboBox x:Name="Layers" AutomationProperties.Name="Layer" MinWidth="145" MaxWidth="210" SelectionChanged="LayerChanged"/>
+                    </StackPanel>
+                    <WrapPanel x:Name="LayerCommands" Grid.Column="1" VerticalAlignment="Center">
                     <Button x:Name="AddLayerButton"  Tag="Add" Click="ManageLayer" Margin="6,2,4,2" AutomationProperties.Name="Add layer" ToolTip.Tip="Add a transparent or template layer"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconAdd}"/><TextBlock Text="Add" VerticalAlignment="Center"/></StackPanel></Button>
                     <Border Classes="divider"/>
                     <Button  Tag="Duplicate" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconDuplicate}"/><TextBlock Text="Duplicate" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button  Tag="Rename" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconRename}"/><TextBlock Text="Rename" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button x:Name="DeleteLayerButton"  Tag="Delete" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconDelete}"/><TextBlock Text="Delete" VerticalAlignment="Center"/></StackPanel></Button>
-                </WrapPanel>
-                </DockPanel>
+                    </WrapPanel>
+                    <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Physical layout" Foreground="{StaticResource Muted}" FontSize="12"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Height="34">
+                            <ComboBox x:Name="Preset" AutomationProperties.Name="Physical layout" MinWidth="158" MaxWidth="200"
+                                      VerticalAlignment="Center" SelectionChanged="PresetChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button x:Name="ImportLayoutButton" Content="Import..." Click="PickPhysicalLayout" VerticalAlignment="Center"
+                                    AutomationProperties.Name="Import physical layout" ToolTip.Tip="Import a physical layout JSON file"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
             </Border>
             <Border Grid.Row="1" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                 <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
@@ -109,7 +120,8 @@
                     <Button  Tag="Aliases" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconAliases}"/><TextBlock Text="Aliases" VerticalAlignment="Center"/></StackPanel></Button>
                 </WrapPanel>
             </Border>
-            <TextBlock Grid.Row="4" x:Name="Status" Classes="hint" TextWrapping="Wrap"/>
+            <TextBlock Grid.Row="4" x:Name="Status" Classes="hint" TextWrapping="Wrap" MaxLines="3"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         </Grid>
     </DockPanel>
 </Window>

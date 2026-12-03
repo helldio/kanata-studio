@@ -115,6 +115,7 @@ public sealed class SyntheticProfileTests(ITestOutputHelper output)
             .Where(key => key.Component == PhysicalComponent.Key).ToArray();
         Assert.Equal(preset switch
         {
+            LayoutPreset.Ansi65 => 68,
             LayoutPreset.Ansi75 => 85,
             LayoutPreset.Tenkeyless => 87,
             LayoutPreset.FullSize => 104,

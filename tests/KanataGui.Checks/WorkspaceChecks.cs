@@ -119,7 +119,8 @@ internal static partial class Program
         }
 
         string binary = ProbeExecutable;
-        var runtime = new MainWindow(startup, binary, new ProbeKanataRuntime()) { ShowActivated = false, ShowInTaskbar = false };
+        var layouts = new PhysicalLayoutCatalog(Path.Combine(AppContext.BaseDirectory, "layouts"), Path.Combine(folder, "layouts"));
+        var runtime = new MainWindow(startup, binary, new ProbeKanataRuntime(), layouts) { ShowActivated = false, ShowInTaskbar = false };
         runtime.ShowDocument(doc, path);
         runtime.Show();
         File.WriteAllText(Path.Combine(folder, "expected.txt"), doc.Text);
