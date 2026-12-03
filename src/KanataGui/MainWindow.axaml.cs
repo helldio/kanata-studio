@@ -160,14 +160,17 @@ public partial class MainWindow : Window
                 custom = true;
             }
             int row = Keyboard.RowDefinitions.Count;
-            Keyboard.RowDefinitions.Add(new RowDefinition(rowHeight, GridUnitType.Pixel));
+            double height = row == 0 && layout.Preset is LayoutPreset.Ansi75 ? rowHeight * 1.25 :
+                row == 0 && layout.Preset is LayoutPreset.Tenkeyless or LayoutPreset.FullSize ? rowHeight * 1.5 : rowHeight;
+            Keyboard.RowDefinitions.Add(new RowDefinition(height, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 int index = placement.Index;
-                string source = _document.Keys[index].Name;
-                string binding = _document.Binding(layer, index);
+                bool unmapped = index < 0;
+                string source = unmapped ? placement.KeyName : _document.Keys[index].Name;
+                string binding = unmapped ? "Unmapped" : _document.Binding(layer, index);
                 string? badge = _document.BindingBadge(binding);
-                bool modified = savedLayer < 0 || binding != _saved.Binding(savedLayer, index);
+                bool modified = !unmapped && (savedLayer < 0 || binding != _saved.Binding(savedLayer, index));
                 var grid = new Grid();
                 grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 grid.RowDefinitions.Add(new RowDefinition());
@@ -179,11 +182,11 @@ public partial class MainWindow : Window
                     DockPanel.SetDock(marker, Dock.Right);
                     top.Children.Add(marker);
                 }
-                top.Children.Add(new TextBlock { Text = source, FontSize = 11, Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
+                top.Children.Add(new TextBlock { Text = unmapped ? "–" : source, FontSize = 11, Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
                 grid.Children.Add(top);
-                string label = KeycapLabel(binding);
+                string label = unmapped ? source : KeycapLabel(binding);
                 var action = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
-                    Foreground = Ink(modified ? "Warning" : "Ink"), VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = Ink(unmapped ? "Muted" : modified ? "Warning" : "Ink"), VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis };
                 Grid.SetRow(action, 1);
                 grid.Children.Add(action);
@@ -196,8 +199,23 @@ public partial class MainWindow : Window
                 ToolTip.SetTip(button, $"{source} → {binding}");
                 if (modified || index == _selectedKey) button.BorderBrush = Ink(index == _selectedKey ? "Accent" : "Warning");
                 AutomationProperties.SetName(button, $"{source} → {binding}");
-                button.Click += (_, _) =>
+                button.Click += async (_, _) =>
                 {
+                    if (unmapped)
+                    {
+                        var draft = _document.AddSourceKey(source);
+                        int newIndex = draft.Keys.Count - 1;
+                        var dialog = new BindingDialog(draft, layer, newIndex);
+                        if (await dialog.ShowDialog<bool>(this))
+                        {
+                            _selectedKey = newIndex;
+                            ApplyBindingEdits(dialog.Document);
+                            DrawKeyboard();
+                            RefreshInspector();
+                            RefreshState();
+                        }
+                        return;
+                    }
                     if (_selectedKey is int previous)
                     {
                         var prior = KeyButton(previous);
@@ -209,7 +227,7 @@ public partial class MainWindow : Window
                     button.BorderBrush = Ink("Accent");
                     RefreshInspector();
                 };
-                button.DoubleTapped += (_, _) => EditBinding(button, new RoutedEventArgs());
+                if (!unmapped) button.DoubleTapped += (_, _) => EditBinding(button, new RoutedEventArgs());
                 Keyboard.Children.Add(button);
             }
         }

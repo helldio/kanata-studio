@@ -184,7 +184,7 @@ internal static partial class Program
         combo.UpdateLayout();
         foreach (var name in new[] { "a", "s" })
             Children<ToggleButton>(combo).First(b => b.Tag as string == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Require(combo.Result == "(defchordsv2\n  (a s) esc 40 first-release ()\n)", "Combo controls and preview disagreed.");
+        Require(combo.Result.Replace("\r\n", "\n") == "(defchordsv2\n  (a s) esc 40 first-release ()\n)", "Combo controls and preview disagreed.");
         combo.Close();
         Console.WriteLine("Avalonia pickers hydrated native actions and generated a shortcut from key clicks.");
     }

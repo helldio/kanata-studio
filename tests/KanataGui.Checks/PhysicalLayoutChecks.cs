@@ -40,8 +40,19 @@ internal static partial class Program
         var numpad = CheckPreset(full, LayoutPreset.FullSize, 104, 23, 6);
         Require(numpad["nlck"].Key.Left == 19 && numpad["kp0"].Key.Width == 2 && numpad["kp+"].Key.RowSpan == 2
             && numpad["kprt"].Key.RowSpan == 2, "The full-size numpad lost its spacing or extended keys.");
-        var sparse = CheckPreset(IdentityProfile("kp+ kp1"), LayoutPreset.FullSize, 2, 23, 3);
+        var sparse = CheckPreset(IdentityProfile("kp+ kp1"), LayoutPreset.FullSize, 104, 23, 6);
         Require(sparse["kp1"].Row == sparse["kp+"].Row + 2, "A sparse profile collapsed a row occupied by a tall numpad key.");
+
+        foreach (var preset in new[] { LayoutPreset.Ansi75, LayoutPreset.Tenkeyless, LayoutPreset.FullSize })
+        {
+            var rows = PhysicalLayout.Arrange(compact.Keys, preset);
+            Require(rows[0].Keys.Any(key => key.KeyName == "esc" && key.Index == -1)
+                && Enumerable.Range(1, 12).All(n => rows[0].Keys.Any(key => key.KeyName == $"f{n}" && key.Index == -1))
+                && rows[1].Keys.Any(key => key.KeyName == "grv"), $"{preset} lost its unmapped function row.");
+        }
+        var added = compact.AddLayer("other").AddSourceKey("f1");
+        Require(added.Keys[^1].Name == "f1" && added.Binding(0, added.Keys.Count - 1) == "_"
+            && added.Binding(1, added.Keys.Count - 1) == "_", "Adding a source key did not extend all layers.");
 
         foreach (string key in new[] { "f2", "F11", "home", "pgup" })
             Require(PhysicalLayout.Infer(IdentityProfile(key).Keys) == LayoutPreset.Tenkeyless, $"Layout inference missed {key}.");
@@ -67,12 +78,12 @@ internal static partial class Program
             && placements.Max(p => p.Key.Left + p.Key.Width) == width, $"{preset} did not fit the expected physical layout.");
         foreach (var (key, row) in placements)
         {
-            bool overlaps = placements.Any(other => other.Key.Index != key.Index
+            bool overlaps = placements.Any(other => !ReferenceEquals(other.Key, key)
                 && row < other.Row + other.Key.RowSpan && row + key.RowSpan > other.Row
                 && key.Left < other.Key.Left + other.Key.Width && key.Left + key.Width > other.Key.Left);
-            Require(!overlaps && row + key.RowSpan <= rows.Count, $"{preset} misplaces {document.Keys[key.Index].Name}.");
+            Require(!overlaps && row + key.RowSpan <= rows.Count, $"{preset} misplaces {key.KeyName}.");
         }
 
-        return placements.ToDictionary(p => document.Keys[p.Key.Index].Name);
+        return placements.ToDictionary(p => p.Key.Index < 0 ? p.Key.KeyName : document.Keys[p.Key.Index].Name);
     }
 }

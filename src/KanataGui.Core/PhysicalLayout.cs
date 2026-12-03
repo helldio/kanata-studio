@@ -6,6 +6,7 @@ public enum LayoutPreset { Ansi60, Iso, Tenkeyless, Split, Ansi75, FullSize }
 public sealed record PlacedKey(int Index, double Left, double Width)
 {
     public int RowSpan { get; init; } = 1;
+    public string KeyName { get; init; } = "";
 }
 public sealed record PhysicalRow(IReadOnlyList<PlacedKey> Keys, bool IsCustom = false);
 
@@ -111,10 +112,10 @@ public static class PhysicalLayout
                 double width = parts.Length > 1 ? double.Parse(parts[1], CultureInfo.InvariantCulture) : Keymap.KeyWidth(alternatives[0]);
                 int rowSpan = parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : 1;
                 int index = alternatives.SelectMany(n => byName[n]).FirstOrDefault(i => !used.Contains(i), -1);
-                if (index >= 0)
+                if (index >= 0 || preset is LayoutPreset.Ansi75 or LayoutPreset.Tenkeyless or LayoutPreset.FullSize)
                 {
-                    used.Add(index);
-                    row.Add(new(index, left, width) { RowSpan = rowSpan });
+                    if (index >= 0) used.Add(index);
+                    row.Add(new(index, left, width) { RowSpan = rowSpan, KeyName = index >= 0 ? keys[index].Name : alternatives[0] });
                     occupiedThrough = Math.Max(occupiedThrough, rowIndex + rowSpan - 1);
                 }
                 left += width;

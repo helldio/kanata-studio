@@ -42,7 +42,7 @@ internal static partial class Program
         foreach (var preset in Enum.GetValues<LayoutPreset>())
         {
             var rows = PhysicalLayout.Arrange(doc.Keys, preset);
-            var indices = rows.SelectMany(r => r.Keys).Select(k => k.Index).Order().ToArray();
+            var indices = rows.SelectMany(r => r.Keys).Select(k => k.Index).Where(index => index >= 0).Order().ToArray();
             Require(indices.SequenceEqual(Enumerable.Range(0, doc.Keys.Count)), $"Layout {preset} lost or duplicated source keys.");
         }
         var custom = PhysicalLayout.Arrange(doc.Keys, LayoutPreset.Ansi60).Where(r => r.IsCustom).SelectMany(r => r.Keys);
@@ -90,7 +90,7 @@ internal static partial class Program
         {
             preset.SelectedIndex = index;
             var caps = Children<Button>(window.FindControl<Grid>("Keyboard")!).ToArray();
-            Require(caps.Length == 2 && caps.Select(b => (int)b.Tag!).Order().SequenceEqual([0,1]), "Preset lost a physical key.");
+            Require(caps.Select(b => (int)b.Tag!).Where(key => key >= 0).Order().SequenceEqual([0,1]), "Preset lost a physical key.");
         }
         Require(!window.Title!.Contains('*') && !window.FindControl<Button>("SaveButton")!.IsEnabled, "A view change dirtied the profile.");
         var cap = Children<Button>(window.FindControl<Grid>("Keyboard")!).First(b => (int)b.Tag! == 1);

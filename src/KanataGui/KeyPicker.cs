@@ -59,6 +59,7 @@ internal sealed class KeyPicker : StackPanel
             keyboard.RowDefinitions.Add(new RowDefinition(27, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
+                if (placement.Index < 0) continue;
                 var cap = Cap(keys[placement.Index].Name);
                 cap.Width = 33 * placement.Width - 2;
                 cap.HorizontalAlignment = HorizontalAlignment.Left;

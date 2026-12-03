@@ -134,6 +134,23 @@ public sealed class MainWindowScreenshotTests
     }
 
     [AvaloniaFact]
+    public void CompactProfileShowsUnmappedThinkPadFunctionRow()
+    {
+        using var studio = new StudioWindow(height: 760);
+        var window = studio.Window;
+        Control<ComboBox>(window, "Preset").SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
+        var functionKeys = keys.Where(key => Grid.GetRow(key) == 0).ToArray();
+        Assert.Contains(functionKeys, key => Avalonia.Automation.AutomationProperties.GetName(key) == "esc → Unmapped");
+        foreach (int n in Enumerable.Range(1, 12))
+            Assert.Contains(functionKeys, key => Avalonia.Automation.AutomationProperties.GetName(key) == $"f{n} → Unmapped");
+        AssertKeyboardFits(window, keys);
+        ScreenshotHelper.Capture(window, "02-layout-75-thinkpad.png");
+    }
+
+    [AvaloniaFact]
     public void FullSizeLayoutFitsAndKeepsAllKeysInteractive()
     {
         var document = ChecksProgram.FullSizeProfile();

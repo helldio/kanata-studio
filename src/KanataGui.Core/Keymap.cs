@@ -82,6 +82,21 @@ public sealed partial class Keymap
         _ => 1
     };
 
+    public Keymap AddSourceKey(string keyName)
+    {
+        if (string.IsNullOrWhiteSpace(keyName) || NativeSyntax.Read(keyName) is not [{ Items: null } atom] || atom.Read(keyName) != keyName)
+            throw new ArgumentException("Expected a physical key name.", nameof(keyName));
+        if (Keys.Any(key => string.Equals(key.Name, keyName, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("The source key already exists.", nameof(keyName));
+        var source = _forms.Single(form => form.Items![0].Read(Text) == "defsrc");
+        var inserts = new List<(int Position, string Value)> { (source.Items![^1].End, " " + keyName) };
+        inserts.AddRange(_layers.Select(layer => (layer.Actions[^1].End, " _")));
+        string updated = Text;
+        foreach (var (position, value) in inserts.OrderByDescending(item => item.Position))
+            updated = updated.Insert(position, value);
+        return Parse(updated);
+    }
+
     public Keymap AddLayer(string name)
     {
         name = NewLayerName(name);
