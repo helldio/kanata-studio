@@ -32,6 +32,12 @@ Each keycap shows the physical key above its assigned action. Hover for the full
 
 The visual editor reads one nonempty top-level `defsrc` and positional `deflayer` forms in the main file. A layer must contain one action per source key. Each key shows its source name above its binding. Hover over a key to see the full expression. Adding a layer appends a native `deflayer` to the profile. Editing a binding replaces just that action. Use a text editor for layouts defined through includes, templates, or `deflayermap`. [Kanata configuration guide](https://jtroo.github.io/config.html)
 
+### Windows AltGr
+
+On Windows, assigning a new action to **RAlt / AltGr** automatically enables **Cancel LCtrl press** when the profile has no `windows-altgr` setting. This suppresses the extra Left Ctrl press Windows can generate on international layouts such as ABNT2. Studio reports the change below the keyboard.
+
+To change the setting, open the gear menu and choose **Profile Settings…**. Under **Windows AltGr Handling**, choose **Cancel LCtrl press**, **Add LCtrl release**, or **Default / Disabled**. The default removes the directive from `defcfg`. Click **Apply**, then **Save** to write the change to the profile or **Run** to use it in the current session. [Kanata AltGr configuration](https://jtroo.github.io/config.html#windows-only-windows-altgr)
+
 ## Advanced actions
 
 **Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. Choose an entry to edit it, or create a named action to assign to a key. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.

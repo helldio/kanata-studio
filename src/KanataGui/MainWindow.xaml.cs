@@ -172,8 +172,8 @@ public partial class MainWindow : Window
                     var dialog = new BindingDialog(_document, layer, index) { Owner = this };
                     if (dialog.ShowDialog() == true)
                     {
-                        _document = dialog.Document;
-                        Status.Text = $"Assigned {source} on layer {_document.LayerNames[layer]}.";
+                        Status.Text = $"Assigned {source} on layer {dialog.Document.LayerNames[layer]}.";
+                        ApplyBindingEdits(dialog.Document);
                     }
                     DrawKeyboard();
                     RefreshState();
@@ -249,7 +249,7 @@ public partial class MainWindow : Window
             var group = Enum.Parse<DefinitionGroup>((string)((Button)sender).Tag);
             var editor = new ProfileEditors(_document, group) { Owner = this };
             if (editor.ShowDialog() != true) return;
-            _document = editor.Document;
+            ApplyBindingEdits(editor.Document);
             DrawKeyboard();
             RefreshState();
         }
@@ -287,6 +287,38 @@ public partial class MainWindow : Window
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
     }
+
+    private void EditProfileSettings(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ProfileSettingsDialog(_document) { Owner = this };
+        if (dialog.ShowDialog() != true || ReferenceEquals(_document, dialog.Document)) return;
+        _document = dialog.Document;
+        RefreshState();
+        Status.Text = _document.WindowsAltGr is { } mode
+            ? $"Windows AltGr handling set to {mode}."
+            : "Windows AltGr handling reset to the Kanata default.";
+    }
+
+    private void ApplyBindingEdits(Keymap edited)
+    {
+        if (OperatingSystem.IsWindows() && edited.WindowsAltGr == null)
+        {
+            int key = edited.Keys.ToList().FindIndex(source => IsRightAlt(source.Name));
+            if (key >= 0 && Enumerable.Range(0, edited.LayerNames.Count).Any(layer =>
+            {
+                string action = edited.Binding(layer, key);
+                return action != _document.Binding(layer, key) &&
+                    action is not ("_" or "use-defsrc") && !IsRightAlt(action);
+            }))
+            {
+                edited = edited.SetWindowsAltGr(Keymap.CancelLctlPress);
+                Status.Text = "Enabled windows-altgr cancel-lctl-press for the AltGr remap.";
+            }
+        }
+        _document = edited;
+    }
+
+    private static bool IsRightAlt(string name) => name is "ralt" or "altgr" or "AltRight" or "⎇›" or "⌥›" or "⇮";
 
     private async void SelectEngine(object sender, RoutedEventArgs e)
     {

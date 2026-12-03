@@ -106,11 +106,13 @@ public sealed partial class Keymap
 
     public bool ConcurrentTapHold => ConfigValue("concurrent-tap-hold")?.Read(Text) is "yes" or "true";
 
-    private Expression? ConfigValue(string name)
+    private Expression? ConfigValue(string name) => ConfigEntry(name)?.Value;
+
+    private (Expression Key, Expression Value)? ConfigEntry(string name)
     {
         foreach (var form in Forms("defcfg"))
             for (int i = 1; i + 1 < form.Items!.Count; i += 2)
-                if (form.Items[i].Read(Text) == name) return form.Items[i + 1];
+                if (form.Items[i].Read(Text) == name) return (form.Items[i], form.Items[i + 1]);
         return null;
     }
 
@@ -119,9 +121,14 @@ public sealed partial class Keymap
         if (ConcurrentTapHold) return this;
         var value = ConfigValue("concurrent-tap-hold");
         if (value != null) return Replace(value, "yes");
+        return AddConfigEntry("concurrent-tap-hold yes");
+    }
+
+    private Keymap AddConfigEntry(string entry)
+    {
         var config = Forms("defcfg").FirstOrDefault();
-        return config == null ? AppendForm("(defcfg concurrent-tap-hold yes)") :
-            Parse(Text.Insert(config.End - 1, Newline + "  concurrent-tap-hold yes" + Newline));
+        return config == null ? AppendForm($"(defcfg {entry})") :
+            Parse(Text.Insert(config.End - 1, Newline + "  " + entry + Newline));
     }
 
     public Keymap SetChord(int? index, Chord chord)

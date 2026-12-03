@@ -50,6 +50,7 @@
                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" FontSize="17"/>
                         <Button.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="Profile Settings…" Click="EditProfileSettings"/>
                                 <MenuItem Header="Select Kanata binary…" Click="SelectEngine"/>
                                 <MenuItem Header="Startup / Run on Login…" Click="EditStartup"/>
                             </ContextMenu>
