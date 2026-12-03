@@ -39,6 +39,16 @@ public sealed class MainWindowScreenshotTests
             && button.TranslatePoint(default, window)!.Value.Y >= keyboardBottom));
         Assert.Equal("Select a key to inspect its binding.", Control<TextBlock>(window, "SelectedBinding").Text);
 
+        var toolbar = Control<WrapPanel>(window, "Toolbar");
+        var toolbarButtons = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(8, toolbarButtons.Length);
+        Assert.All(toolbarButtons.Concat(palette), button =>
+        {
+            var icon = Assert.Single(button.GetVisualDescendants().OfType<PathIcon>());
+            Assert.NotNull(icon.Data);
+            Assert.Equal(14, icon.Width);
+            Assert.Equal(14, icon.Height);
+        });
         ScreenshotHelper.Capture(window, "01-main-window.png");
     }
 

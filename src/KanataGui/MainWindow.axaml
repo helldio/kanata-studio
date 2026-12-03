@@ -9,18 +9,18 @@
         <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,7">
             <WrapPanel x:Name="Toolbar">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Click="NewProfile" Classes="ghost" ToolTip.Tip="New profile (Ctrl+N)" AutomationProperties.Name="New" Content="New"/>
-                    <Button Click="OpenProfile" Classes="ghost" ToolTip.Tip="Open profile (Ctrl+O)" AutomationProperties.Name="Open" Content="Open…"/>
-                    <Button x:Name="SaveButton" Click="SaveProfile" Classes="ghost" ToolTip.Tip="Save profile (Ctrl+S)" AutomationProperties.Name="Save" Content="Save"/>
-                    <Button Click="ExportProfile" Classes="ghost" ToolTip.Tip="Export profile (Ctrl+Shift+S)" AutomationProperties.Name="Export" Content="Export…"/>
+                    <Button Click="NewProfile" Classes="ghost" ToolTip.Tip="New profile (Ctrl+N)" AutomationProperties.Name="New" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconNew}"/><TextBlock Text="New" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button Click="OpenProfile" Classes="ghost" ToolTip.Tip="Open profile (Ctrl+O)" AutomationProperties.Name="Open" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconOpen}"/><TextBlock Text="Open…" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button x:Name="SaveButton" Click="SaveProfile" Classes="ghost" ToolTip.Tip="Save profile (Ctrl+S)" AutomationProperties.Name="Save" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconSave}"/><TextBlock Text="Save" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button Click="ExportProfile" Classes="ghost" ToolTip.Tip="Export profile (Ctrl+Shift+S)" AutomationProperties.Name="Export" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconExport}"/><TextBlock Text="Export…" VerticalAlignment="Center"/></StackPanel></Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Border Classes="divider"/>
-                    <Button x:Name="RunButton" Content="▶  Run" ToolTip.Tip="Run the current layout (F5)" Click="RunClicked" FontWeight="SemiBold"
-                            Background="#26583E" BorderBrush="#43855C" Foreground="#D6F8DF"/>
-                    <Button x:Name="RestartButton" Content="Restart with edits" FontWeight="SemiBold" ToolTip.Tip="Validate and restart (Ctrl+F5)" Click="RestartClicked"/>
-                    <Button x:Name="StopButton" Content="■  Stop" ToolTip.Tip="Stop the owned process (Shift+F5)" Click="StopClicked"/>
-                    <Button x:Name="SettingsButton" Classes="ghost" ToolTip.Tip="Settings / Engine" AutomationProperties.Name="Settings / Engine" Click="OpenSettings" Content="Settings">
+                    <Button x:Name="RunButton"  ToolTip.Tip="Run the current layout (F5)" Click="RunClicked" FontWeight="SemiBold"
+                            Background="#26583E" BorderBrush="#43855C" Foreground="#D6F8DF"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconRun}"/><TextBlock Text="Run" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button x:Name="RestartButton"  FontWeight="SemiBold" ToolTip.Tip="Validate and restart (Ctrl+F5)" Click="RestartClicked"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconRestart}"/><TextBlock Text="Restart with edits" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button x:Name="StopButton"  ToolTip.Tip="Stop the owned process (Shift+F5)" Click="StopClicked"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconStop}"/><TextBlock Text="Stop" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button x:Name="SettingsButton" Classes="ghost" ToolTip.Tip="Settings / Engine" AutomationProperties.Name="Settings / Engine" Click="OpenSettings" ><Button.Content><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconSettings}"/><TextBlock Text="Settings" VerticalAlignment="Center"/></StackPanel></Button.Content>
                         <Button.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Profile Settings…" Click="EditProfileSettings"/>
@@ -47,7 +47,14 @@
                     </Border>
                     <TextBlock x:Name="LoadedPath" Classes="hint" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-                <Expander x:Name="LogDrawer" Header="Process log" Margin="0,5,0,0">
+                <Expander x:Name="LogDrawer" Margin="0,5,0,0">
+                    <Expander.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Width="14" Height="14" Data="{StaticResource IconChevronUp}" IsVisible="{Binding IsExpanded, ElementName=LogDrawer}"/>
+                            <PathIcon Width="14" Height="14" Data="{StaticResource IconChevronDown}" IsVisible="{Binding !IsExpanded, ElementName=LogDrawer}"/>
+                            <TextBlock Text="Process log" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Expander.Header>
                     <StackPanel>
                         <TextBlock x:Name="LoginStatus" Classes="hint" TextWrapping="Wrap"/>
                         <TextBox x:Name="LogText" Height="110" IsReadOnly="True" FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
@@ -72,11 +79,11 @@
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="Layer" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ComboBox x:Name="Layers" AutomationProperties.Name="Layer" MinWidth="145" MaxWidth="250" VerticalAlignment="Center" SelectionChanged="LayerChanged"/>
-                    <Button x:Name="AddLayerButton" Content="+" Tag="Add" Click="ManageLayer" Margin="6,2,4,2" AutomationProperties.Name="Add layer" ToolTip.Tip="Add a transparent or template layer"/>
+                    <Button x:Name="AddLayerButton"  Tag="Add" Click="ManageLayer" Margin="6,2,4,2" AutomationProperties.Name="Add layer" ToolTip.Tip="Add a transparent or template layer"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconAdd}"/><TextBlock Text="Add" VerticalAlignment="Center"/></StackPanel></Button>
                     <Border Classes="divider"/>
-                    <Button Content="Duplicate" Tag="Duplicate" Click="ManageLayer" Classes="ghost"/>
-                    <Button Content="Rename" Tag="Rename" Click="ManageLayer" Classes="ghost"/>
-                    <Button x:Name="DeleteLayerButton" Content="Delete" Tag="Delete" Click="ManageLayer" Classes="ghost"/>
+                    <Button  Tag="Duplicate" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconDuplicate}"/><TextBlock Text="Duplicate" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button  Tag="Rename" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconRename}"/><TextBlock Text="Rename" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button x:Name="DeleteLayerButton"  Tag="Delete" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconDelete}"/><TextBlock Text="Delete" VerticalAlignment="Center"/></StackPanel></Button>
                 </WrapPanel>
             </Border>
             <Border Grid.Row="2" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
@@ -89,18 +96,18 @@
             <Border Grid.Row="3" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
                     BorderThickness="1" CornerRadius="7" Padding="10,6">
                 <DockPanel>
-                    <Button x:Name="EditBindingButton" DockPanel.Dock="Right" Content="Edit binding…" Click="EditBinding"/>
+                    <Button x:Name="EditBindingButton" DockPanel.Dock="Right"  Click="EditBinding"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconEditBinding}"/><TextBlock Text="Edit binding…" VerticalAlignment="Center"/></StackPanel></Button>
                     <TextBlock x:Name="SelectedBinding" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
             </Border>
             <Border Grid.Row="4" Margin="0,8,0,0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
                     BorderThickness="1" CornerRadius="7" Padding="8,4">
                 <WrapPanel VerticalAlignment="Center">
-                    <Button Content="Combos" Tag="Combos" Click="EditDefinitions"/>
-                    <Button Content="Tap-Dance" Tag="TapDance" Click="EditDefinitions"/>
-                    <Button Content="Macros" Tag="Macros" Click="EditDefinitions"/>
-                    <Button Content="Overrides" Tag="Overrides" Click="EditDefinitions"/>
-                    <Button Content="Aliases" Tag="Aliases" Click="EditDefinitions"/>
+                    <Button  Tag="Combos" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconCombos}"/><TextBlock Text="Combos" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button  Tag="TapDance" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconTapDance}"/><TextBlock Text="Tap-Dance" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button  Tag="Macros" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconMacros}"/><TextBlock Text="Macros" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button  Tag="Overrides" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconOverrides}"/><TextBlock Text="Overrides" VerticalAlignment="Center"/></StackPanel></Button>
+                    <Button  Tag="Aliases" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconAliases}"/><TextBlock Text="Aliases" VerticalAlignment="Center"/></StackPanel></Button>
                 </WrapPanel>
             </Border>
             <TextBlock Grid.Row="5" x:Name="Status" Classes="hint" TextWrapping="Wrap"/>
