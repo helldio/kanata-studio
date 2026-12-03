@@ -15,6 +15,7 @@
 
     <Compile Remove="ProfileFiles.cs;KanataRuntimeService.cs;KanataRun.cs"/>
     <InternalsVisibleTo Include="KanataGui.Checks" />
+    <InternalsVisibleTo Include="KanataGui.Screenshots" />
     <ProjectReference Include="Startup/KanataGui.Startup.csproj"/>
     <ProjectReference Include="../KanataGui.Core/KanataGui.Core.csproj" />
   </ItemGroup>

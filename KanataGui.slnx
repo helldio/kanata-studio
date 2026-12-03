@@ -3,4 +3,5 @@
   <Project Path="src/KanataGui/KanataGui.csproj" />
   <Project Path="src/KanataGui/Startup/KanataGui.Startup.csproj" />
   <Project Path="tests/KanataGui.Checks/KanataGui.Checks.csproj" />
+  <Project Path="tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj" />
 </Solution>

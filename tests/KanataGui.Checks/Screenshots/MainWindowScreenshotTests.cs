@@ -1,0 +1,187 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using KanataGui.Core;
+using Xunit;
+using ChecksProgram = KanataGui.Checks.Program;
+
+namespace KanataGui.Screenshots;
+
+public sealed class MainWindowScreenshotTests
+{
+    [AvaloniaFact]
+    public void InitialLayoutShowsKeyboardAndPalette()
+    {
+        using var studio = new StudioWindow();
+        var window = studio.Window;
+        var keyboard = Control<StackPanel>(window, "Keyboard");
+        var board = Control<ScrollViewer>(window, "BoardScroll");
+        var keys = keyboard.GetVisualDescendants().OfType<Button>().ToArray();
+        Assert.Equal(Keymap.Create().Keys.Count, keys.Length);
+        Assert.All(keys, key =>
+        {
+            Assert.True(key.IsEffectivelyVisible && key.IsEnabled && key.Bounds.Width > 0);
+            var bottomRight = key.TranslatePoint(new Point(key.Bounds.Width, key.Bounds.Height), board)!.Value;
+            Assert.True(bottomRight.X <= board.Bounds.Width && bottomRight.Y <= board.Bounds.Height);
+        });
+        var palette = window.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.Tag is "Combos" or "TapDance" or "Macros" or "Overrides" or "Aliases").ToArray();
+        Assert.Equal(5, palette.Length);
+        double keyboardBottom = board.TranslatePoint(new Point(0, board.Bounds.Height), window)!.Value.Y;
+        Assert.All(palette, button => Assert.True(button.IsEffectivelyVisible && button.IsEnabled
+            && button.TranslatePoint(default, window)!.Value.Y >= keyboardBottom));
+        Assert.Equal("Select a key to inspect its binding.", Control<TextBlock>(window, "SelectedBinding").Text);
+
+        ScreenshotHelper.Capture(window, "01-main-window.png");
+    }
+
+    [AvaloniaFact]
+    public void SelectingAKeyShowsTapHoldAndAliasInInspector()
+    {
+        const string action = "(tap-hold 175 225 esc @ctrl)";
+        var document = Keymap.Create().AddAlias("ctrl", "lctl");
+        int capsLock = document.Keys.Select(key => key.Name).ToList().IndexOf("caps");
+        using var studio = new StudioWindow(document.Assign(0, capsLock, action));
+        var window = studio.Window;
+        var key = Control<StackPanel>(window, "Keyboard").GetVisualDescendants().OfType<Button>()
+            .Single(button => Equals(button.Tag, capsLock));
+        Assert.Contains(key.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == "TH");
+        PointerClick(window, key);
+        window.MouseMove(default);
+        Assert.Equal($"base / caps    →    {action}", Control<TextBlock>(window, "SelectedBinding").Text);
+        Assert.True(Control<Button>(window, "EditBindingButton").IsEnabled);
+
+        ScreenshotHelper.Capture(window, "02-key-selected.png");
+    }
+
+    [AvaloniaFact]
+    public void ProfileSettingsShowAltGrAndRuntimeOptions()
+    {
+        var document = Keymap.Create()
+            .SetConfigOption("process-unmapped-keys", "yes")
+            .SetConfigOption("log-layer-changes", "yes")
+            .SetConfigOption("windows-altgr", Keymap.CancelLctlPress);
+        using var studio = new StudioWindow(document);
+        var settings = Control<Button>(studio.Window, "SettingsButton");
+        PointerClick(studio.Window, settings);
+        var menu = Assert.IsType<ContextMenu>(settings.ContextMenu);
+        Assert.True(menu.IsOpen);
+        var item = menu.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, "Profile Settings…"));
+        menu.Close();
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+
+        var dialog = Assert.Single(studio.Window.OwnedWindows.OfType<ProfileSettingsDialog>());
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var configured = dialog.GetVisualDescendants().OfType<CheckBox>()
+                .Single(box => Equals(box.Content, "In this profile"));
+            PointerClick(dialog, configured);
+            var list = Assert.Single(dialog.GetVisualDescendants().OfType<ListBox>());
+            var options = list.Items.OfType<ProfileSetting>().ToArray();
+            Assert.Equal(new[] { "process-unmapped-keys", "log-layer-changes", "windows-altgr" }, options.Select(option => option.Key));
+            list.SelectedItem = options.Single(option => option.Key == "windows-altgr");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == "Windows  ·  windows-altgr");
+            var choices = dialog.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "SettingChoices");
+            Assert.Equal("Cancel LCtrl press", choices.SelectedItem?.ToString());
+
+            ScreenshotHelper.Capture(dialog, "03-settings-modal.png");
+        }
+        finally { dialog.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task ExpandedLogDrawerShowsLiveProcessOutput()
+    {
+        var document = Keymap.Create();
+        using var studio = new StudioWindow(document, saveProbeProfile: true);
+        var window = studio.Window;
+        var drawer = Control<Expander>(window, "LogDrawer");
+        var log = Control<TextBox>(window, "LogText");
+        var status = Control<TextBlock>(window, "RunStatus");
+        var stop = Control<Button>(window, "StopButton");
+        Assert.False(drawer.IsExpanded);
+        PointerClick(window, Control<Button>(window, "RunButton"));
+        try
+        {
+            await WaitUntilAsync(() => status.Text == "Running" && log.Text?.Contains("probe is running") == true);
+            Assert.False(drawer.IsExpanded);
+            var header = drawer.GetVisualDescendants().OfType<ToggleButton>()
+                .Single(button => ReferenceEquals(button.TemplatedParent, drawer));
+            PointerClick(window, header);
+            Assert.True(drawer.IsExpanded);
+            Assert.True(log.IsEffectivelyVisible);
+            Assert.Contains("Validation passed (exit 0)", log.Text);
+
+            ScreenshotHelper.Capture(window, "04-log-drawer.png");
+        }
+        finally
+        {
+            if (stop.IsEnabled)
+            {
+                stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await WaitUntilAsync(() => status.Text != "Running");
+            }
+        }
+    }
+
+    private static T Control<T>(Window window, string name) where T : Control =>
+        Assert.IsType<T>(window.FindControl<T>(name));
+
+    private static void PointerClick(Window window, Control target)
+    {
+        window.UpdateLayout();
+        var center = new Point(target.Bounds.Width / 2, target.Bounds.Height / 2);
+        var point = target.TranslatePoint(center, window);
+        Assert.NotNull(point);
+        window.MouseDown(point.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition()) await Task.Delay(25, timeout.Token);
+    }
+
+    private sealed class StudioWindow : IDisposable
+    {
+        private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("Studio screenshots ");
+        public MainWindow Window { get; }
+
+        public StudioWindow(Keymap? document = null, bool saveProbeProfile = false)
+        {
+            var platform = OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux;
+            var startup = new LoginStartup(platform, _directory.FullName);
+            Window = new MainWindow(startup, ChecksProgram.ProbeExecutable, new ChecksProgram.ProbeKanataRuntime())
+            {
+                Height = 980 // Keep the keyboard in view when the process log is expanded.
+            };
+            string? source = null;
+            if (saveProbeProfile && document != null)
+            {
+                source = Path.Combine(_directory.FullName, "screenshot profile.kbd");
+                File.WriteAllText(source, document.Text);
+                File.WriteAllText(Path.Combine(_directory.FullName, "expected.txt"), document.Text);
+            }
+
+            if (document != null) Window.ShowDocument(document, source);
+            Window.Show();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        public void Dispose()
+        {
+            Window.Close();
+            _directory.Delete(recursive: true);
+        }
+    }
+}

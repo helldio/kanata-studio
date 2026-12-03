@@ -110,7 +110,9 @@ dotnet test KanataGui.slnx
 dotnet run --project tests/KanataGui.Checks
 ```
 
-Both commands invoke the same harness. To supply a parser outside `PATH`, use `dotnet run --project tests/KanataGui.Checks -- "/path/to/kanata"`. The Avalonia checks use a headless backend. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable. Any failed assertion exits nonzero.
+Both commands run the console harness. To supply a parser outside `PATH`, use `dotnet run --project tests/KanataGui.Checks -- "/path/to/kanata"`. The Avalonia checks use a headless backend. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable. Any failed assertion exits nonzero.
+
+The solution test command also renders four Skia screenshots into `artifacts/screenshots/` for visual review. The screenshot tests check the keyboard and action palette, the selected-key inspector, Profile Settings, and the expanded process log. Run just these tests without an installed Kanata binary or a display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
 
 ## Repository guide
 

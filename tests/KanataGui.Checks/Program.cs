@@ -45,7 +45,7 @@ internal static partial class Program
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private static string ProbeExecutable => Path.Combine(AppContext.BaseDirectory,
+    internal static string ProbeExecutable => Path.Combine(AppContext.BaseDirectory,
         OperatingSystem.IsWindows() ? "KanataGui.Checks.exe" : "KanataGui.Checks");
 
     private static void Click(Button button)
@@ -220,7 +220,7 @@ internal static partial class Program
         finally { Directory.Delete(folder, recursive: true); }
     }
 
-    private sealed class ProbeKanataRuntime : KanataRuntimeService
+    internal sealed class ProbeKanataRuntime : KanataRuntimeService
     {
         protected override string[] ExecutableNames => [];
     }
