@@ -14,6 +14,7 @@ internal static partial class Program
     private static async Task CheckWorkspaceFiles(string engine)
     {
         await CheckAltGrFiles(engine);
+        await CheckProfileSettingsFiles(engine);
         const string text = "\uFEFF;; keep (layer-toggle nav)\r\n(defcfg concurrent-tap-hold yes)\r\n" +
             "(defsrc a ro nubs f1)\r\n(deflayer base @go ro nubs f1)\r\n" +
             "(deflayer nav _ #| nav |# _ _ _)\r\n(deflayer alt _ _ _ _)\r\n" +
@@ -74,6 +75,7 @@ internal static partial class Program
 
     private static void CheckWorkspaceWindow(MainWindow window, LoginStartup startup, string folder)
     {
+        CheckProfileSettingsWindow(window, folder);
         CheckAltGrWindow(window, folder);
         CheckLayerBar(window);
         var doc = Keymap.Parse("(defsrc a b)(deflayer base a b)");

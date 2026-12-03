@@ -32,11 +32,19 @@ Each keycap shows the physical key above its assigned action. Hover for the full
 
 The visual editor reads one nonempty top-level `defsrc` and positional `deflayer` forms in the main file. A layer must contain one action per source key. Each key shows its source name above its binding. Hover over a key to see the full expression. Adding a layer appends a native `deflayer` to the profile. Editing a binding replaces just that action. Use a text editor for layouts defined through includes, templates, or `deflayermap`. [Kanata configuration guide](https://jtroo.github.io/config.html)
 
+### Profile settings
+
+Open **Settings** and choose **Profile Settings…** to edit the profile's global Kanata options. Search by label or directive name, browse by category, or use **In this profile** to show the options specified in the main file. The settings cover keyboard and layer behavior, tap-hold and chord timing, sequences, dynamic macros, mouse behavior, and platform-specific device and tray options.
+
+Use **Kanata default** to remove an explicit value and let the installed engine choose its default. Options such as input device lists show an example in their native syntax. **Apply** keeps the changes in the editor, and **Cancel** discards the draft. **Save**, **Export**, and **Run** check the result against the selected Kanata build. Platform and backend requirements appear next to the relevant options. [Kanata profile options](https://github.com/jtroo/kanata/blob/v1.12.0/docs/config.adoc#defcfg-options)
+
+**Edit profile source…** opens the current draft as native `.kbd` text. Use it to define sequences and virtual keys, add includes, or edit newer directives. **Use edits** returns the source to the settings draft. The visual editor requires a main-file `defsrc` and a positional `deflayer`. [Kanata configuration guide](https://jtroo.github.io/config.html)
+
 ### Windows AltGr
 
 On Windows, assigning a new action to **RAlt / AltGr** automatically enables **Cancel LCtrl press** when the profile has no `windows-altgr` setting. This suppresses the extra Left Ctrl press Windows can generate on international layouts such as ABNT2. Studio reports the change below the keyboard.
 
-To change the setting, open **Settings** and choose **Profile Settings…**. Under **Windows AltGr Handling**, choose **Cancel LCtrl press**, **Add LCtrl release**, or **Default / Disabled**. The default removes the directive from `defcfg`. Click **Apply**, then **Save** to write the change to the profile or **Run** to use it in the current session. [Kanata AltGr configuration](https://jtroo.github.io/config.html#windows-only-windows-altgr)
+To change the setting, open **Settings** and choose **Profile Settings…**. Under **Windows**, choose **AltGr handling**, then **Cancel LCtrl press**, **Add LCtrl release**, or **Kanata default**. The default removes the directive from `defcfg`. Click **Apply**, then **Save** to write the change to the profile or **Run** to use it in the current session. [Kanata AltGr configuration](https://jtroo.github.io/config.html#windows-only-windows-altgr)
 
 ## Advanced actions
 

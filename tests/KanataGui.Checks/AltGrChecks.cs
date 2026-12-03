@@ -1,8 +1,6 @@
 using System.IO;
-using Avalonia;
 using Avalonia.Interactivity;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Threading;
 using KanataGui;
 using KanataGui.Core;
@@ -71,21 +69,12 @@ internal static partial class Program
 
         void ChangeSetting(int expected, int choice)
         {
-            var gear = window.FindControl<Button>("SettingsButton")!;
-            gear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Require(gear.ContextMenu!.IsOpen, "The gear did not open the Settings menu.");
-            var item = gear.ContextMenu!.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, "Profile Settings…"));
-            gear.ContextMenu!.Close();
-            Dispatcher.UIThread.Post(() =>
-            {
-                var dialog = window.OwnedWindows.OfType<ProfileSettingsDialog>().Single();
-                var selector = Children<ComboBox>(dialog).Single();
-                Require(selector.Items.Count == 3 && selector.SelectedIndex == expected, "Settings did not show the saved AltGr mode.");
-                selector.SelectedIndex = choice;
-                Children<Button>(dialog).Single(button => button.IsDefault).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            });
-            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-            Dispatcher.UIThread.RunJobs();
+            var dialog = OpenProfileSettings(window);
+            SelectSetting(dialog, "windows-altgr");
+            var selector = Children<ComboBox>(dialog).Single(box => box.Name == "SettingChoices");
+            Require(selector.Items.Count == 3 && selector.SelectedIndex == expected, "Settings did not show the saved AltGr mode.");
+            selector.SelectedIndex = choice;
+            Click(Children<Button>(dialog).Single(button => button.IsDefault));
         }
 
         Keymap Save()

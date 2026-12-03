@@ -1,5 +1,11 @@
 # Kanata Studio development handoff
 
+## Profile settings checkpoint
+
+The Profile Settings modal lists the canonical Kanata 1.12.0 defcfg options by category. Search matches both readable labels and native names. Controls keep explicit values distinct from engine defaults. The native source editor uses the same draft as the settings controls, and nested edits take effect in the main editor only after Apply. Existing settings, including unknown directives, can be inspected and edited. Save and Run still use the installed parser.
+
+Windows and Debian under WSL passed the settings and workspace checks. The installed parser accepted a profile with typed and native settings (exit 0) and rejected an unsupported sequence input mode (exit 1) while preserving the previous file. The settings modal was rendered at its default and minimum sizes on WSLg. Backend-specific hardware and tray behavior were outside the parser checks.
+
 ## Avalonia checkpoint
 
 Kanata Studio now builds as an Avalonia 11 desktop app targeting `net10.0`. It runs on Windows and on Linux through X11, including XWayland on Wayland desktops. The editor retains the native profile model in `KanataGui.Core` and uses Windows and Linux implementations of `IKanataRuntimeService` for engine selection and launch. The key inspector, action palette, settings and process log work with the portable editor. The Linux startup dialog uses the existing XDG registration adapter.

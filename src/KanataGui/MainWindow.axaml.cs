@@ -118,7 +118,8 @@ public partial class MainWindow : Window
         if (Keyboard == null) return;
         Keyboard.Children.Clear();
         if (layer < 0 || layer >= _document.LayerNames.Count || Preset.SelectedIndex < 0) return;
-        int savedLayer = _saved.LayerNames.ToList().IndexOf(_document.LayerNames[layer]);
+        int savedLayer = _saved.Keys.SequenceEqual(_document.Keys)
+            ? _saved.LayerNames.ToList().IndexOf(_document.LayerNames[layer]) : -1;
         const double unit = 62;
         bool custom = false;
         foreach (var group in PhysicalLayout.Arrange(_document.Keys, (LayoutPreset)Preset.SelectedIndex))
@@ -327,11 +328,21 @@ public partial class MainWindow : Window
     {
         var dialog = new ProfileSettingsDialog(_document);
         if (await dialog.ShowDialog<bool>(this) != true || ReferenceEquals(_document, dialog.Document)) return;
+        string? selectedLayer = Layers.SelectedItem as string;
+        bool sourceChanged = !_document.Keys.SequenceEqual(dialog.Document.Keys);
         _document = dialog.Document;
+        if (sourceChanged)
+        {
+            _selectedKey = null;
+            Preset.SelectedIndex = (int)PhysicalLayout.Infer(_document.Keys);
+        }
+        Layers.ItemsSource = _document.LayerNames;
+        int layerIndex = _document.LayerNames.ToList().IndexOf(selectedLayer ?? "");
+        Layers.SelectedIndex = Math.Max(0, layerIndex);
+        DrawKeyboard();
+        RefreshInspector();
         RefreshState();
-        Status.Text = _document.WindowsAltGr is { } mode
-            ? $"Windows AltGr handling set to {mode}."
-            : "Windows AltGr handling reset to the Kanata default.";
+        Status.Text = "Updated profile settings.";
     }
 
     private void ApplyBindingEdits(Keymap edited)
