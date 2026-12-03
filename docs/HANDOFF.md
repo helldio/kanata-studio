@@ -49,7 +49,7 @@ The workspace checks cover preset coverage and source ordering, nested and varia
 
 ## Advanced configuration checkpoint
 
-**Advanced configuration and per-user login.** The existing WPF editor now has shared keyboard, modifier, layer and action selectors, with visual editors for aliases, combos, dual-role keys, tap-dance, macros, conditional rules, one-shot and Caps Word. Restart with edits validates the new snapshot before stopping the owned session. The portable startup project under `src/KanataGui/Startup` shares profile validation with the Windows editor and supplies the Linux and macOS command-line workflow. See the [user guide](README.md) for entry points and build commands.
+**Advanced configuration and per-user login.** The existing WPF editor now has shared keyboard, modifier, layer and action selectors, with visual editors for aliases, combos, dual-role keys, tap-dance, macros, conditional rules, one-shot and Caps Word. Restart with edits validates the new snapshot before stopping the owned session. The portable startup project under `src/KanataGui/Startup` shares profile validation with the Windows editor and supplies the Linux and macOS command-line workflow. See the [user guide](../README.md) for entry points and build commands.
 
 The .NET 10 single-worker Release build succeeded with zero warnings or errors. The console harness checked localized edits, visual picker hydration and interaction, macro grouping and reordering, positive timeouts, preservation of comments and CRLF, and startup installation, update, inspection and removal in temporary directories. Kanata 1.12.0 accepted the advanced document with a destination-relative include (exit 0, `config file is valid`). The invalid action and missing include checks returned exit 1 with `Unknown key/action: not-a-kanata-action` and `Referenced unknown alias copy`. A rejected restart preserved the running session.
 
@@ -57,7 +57,7 @@ The Windows shortcut was written and read through Windows Script Host. XDG and L
 
 ## Previous checkpoint
 
-**The editor supports layer creation and managed runs.** The WPF editor opens an identity keymap or a native UTF-8 profile, adds named layers with the + button, and applies bindings with Enter. New profiles default to `kanata.kbd`. Run validates a snapshot of the current edits and launches the selected TTY executable with that snapshot. Stop and window close end the owned session. The workflow and runnable commands are in the [user guide](README.md).
+**The editor supports layer creation and managed runs.** The WPF editor opens an identity keymap or a native UTF-8 profile, adds named layers with the + button, and applies bindings with Enter. New profiles default to `kanata.kbd`. Run validates a snapshot of the current edits and launches the selected TTY executable with that snapshot. Stop and window close end the owned session. The workflow and runnable commands are in the [user guide](../README.md).
 
 The resume session inspected the original ten untracked files, the empty index and history, and reproduced the scaffold build failure before adding source. The host grants read-only access to `.git` and has no write approval available. The scaffold and milestone are both in the working tree on unborn `main`. At the next writable checkout, review and stage the named project files and guides as a working baseline. The scaffold-only Git recipe below is historical.
 
@@ -118,7 +118,7 @@ At resume, inspect and commit the files already on disk. If HEAD already exists,
 git status --short --branch --untracked-files=all
 git log --all --oneline --decorate
 git diff --cached --stat
-git add -- .gitattributes .gitignore Directory.Build.props KanataGui.slnx AGENTS.md README.md HANDOFF.md src tests
+git add -- .gitattributes .gitignore Directory.Build.props KanataGui.slnx AGENTS.md README.md docs/HANDOFF.md src tests
 git diff --cached --check
 git diff --cached --stat
 git commit -m "Initialize Kanata Studio solution and development guides"

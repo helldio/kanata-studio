@@ -2,7 +2,7 @@
 
 Build the solution with the .NET 10 SDK on Windows or Linux. Keep code, interface copy, documentation, and Git history in English. Use the native Kanata configuration as the document format. Preserve user-authored sections, comments, and spacing outside an explicit edit.
 
-For a resumed session, read `HANDOFF.md` for the verified baseline, original requirements, and acceptance checks. Compare its snapshot with the current working tree before choosing the next incomplete milestone. Use `README.md` for the public build and validation commands.
+For a resumed session, read `docs/HANDOFF.md` for the verified baseline, original requirements, and acceptance checks. Compare its snapshot with the current working tree before choosing the next incomplete milestone. Use `README.md` for the public build and validation commands.
 
 ## Project boundaries
 

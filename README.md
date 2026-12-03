@@ -1,6 +1,6 @@
 # Kanata Studio
 
-Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and chords visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](HANDOFF.md)
+Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and chords visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](docs/HANDOFF.md)
 
 ## Build and run
 
@@ -209,7 +209,7 @@ The Avalonia window owns the active immutable `Keymap`, selected layer, saved-te
 | `tests/KanataGui.Checks/` | Document, parser, file handling, and Avalonia integration checks |
 | `tests/KanataGui.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
 
-The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](HANDOFF.md)
+The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](docs/HANDOFF.md)
 
 ## License
 
