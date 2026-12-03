@@ -1,6 +1,18 @@
 bin/
 obj/
-.vs/
 artifacts/
+TestResults/
+*.binlog
+
+# Visual Studio local state
+.vs/
 *.user
 *.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
+
+# Kanata Studio profile backups and temporary files
+*.kbd.bak
+.kanata-*.kbd
+.kanata-*.tmp
