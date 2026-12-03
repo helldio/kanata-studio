@@ -7,6 +7,11 @@
     WindowStartupLocation="CenterScreen" Closing="WindowClosing">
     <DockPanel Background="{StaticResource Surface}">
         <Border DockPanel.Dock="Top" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12,7">
+            <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Width="190" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="FileName" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ProfileSummary" Classes="hint"/>
+            </StackPanel>
             <WrapPanel x:Name="Toolbar">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Click="NewProfile" Classes="ghost" ToolTip.Tip="New profile (Ctrl+N)" AutomationProperties.Name="New" ><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconNew}"/><TextBlock Text="New" VerticalAlignment="Center"/></StackPanel></Button>
@@ -32,6 +37,7 @@
                     </Button>
                 </StackPanel>
             </WrapPanel>
+            </DockPanel>
         </Border>
         <Border DockPanel.Dock="Bottom" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="18,9">
             <StackPanel>
@@ -65,18 +71,13 @@
             </StackPanel>
         </Border>
         <Grid x:Name="EditorArea" Margin="20,16,20,12">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <DockPanel Margin="0,0,0,14">
-                <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="{StaticResource Panel}" Padding="10,6" BorderThickness="1" BorderBrush="{StaticResource Line}" CornerRadius="7">
+                <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Physical layout" Foreground="{StaticResource Muted}" FontSize="12"/>
                     <ComboBox x:Name="Preset" AutomationProperties.Name="Physical layout" MinWidth="158" SelectionChanged="PresetChanged"/>
                 </StackPanel>
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="FileName" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="ProfileSummary" Classes="hint"/>
-                </StackPanel>
-            </DockPanel>
-            <Border Grid.Row="1" Background="{StaticResource Panel}" Padding="10,6" BorderThickness="1" BorderBrush="{StaticResource Line}" CornerRadius="7">
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="Layer" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <ComboBox x:Name="Layers" AutomationProperties.Name="Layer" MinWidth="145" MaxWidth="250" VerticalAlignment="Center" SelectionChanged="LayerChanged"/>
@@ -86,22 +87,23 @@
                     <Button  Tag="Rename" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconRename}"/><TextBlock Text="Rename" VerticalAlignment="Center"/></StackPanel></Button>
                     <Button x:Name="DeleteLayerButton"  Tag="Delete" Click="ManageLayer" Classes="ghost"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconDelete}"/><TextBlock Text="Delete" VerticalAlignment="Center"/></StackPanel></Button>
                 </WrapPanel>
+                </DockPanel>
             </Border>
-            <Border Grid.Row="2" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <Border Grid.Row="1" Margin="0,12,0,10" CornerRadius="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1">
                 <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled" Padding="12">
                     <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Grid x:Name="Keyboard"/>
                     </Viewbox>
                 </ScrollViewer>
             </Border>
-            <Border Grid.Row="3" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+            <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
                     BorderThickness="1" CornerRadius="7" Padding="10,6">
                 <DockPanel>
                     <Button x:Name="EditBindingButton" DockPanel.Dock="Right"  Click="EditBinding"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconEditBinding}"/><TextBlock Text="Edit binding…" VerticalAlignment="Center"/></StackPanel></Button>
                     <TextBlock x:Name="SelectedBinding" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
             </Border>
-            <Border Grid.Row="4" Margin="0,8,0,0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
+            <Border Grid.Row="3" Margin="0,8,0,0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}"
                     BorderThickness="1" CornerRadius="7" Padding="8,4">
                 <WrapPanel VerticalAlignment="Center">
                     <Button  Tag="Combos" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconCombos}"/><TextBlock Text="Combos" VerticalAlignment="Center"/></StackPanel></Button>
@@ -111,7 +113,7 @@
                     <Button  Tag="Aliases" Click="EditDefinitions"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="14" Height="14" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource IconAliases}"/><TextBlock Text="Aliases" VerticalAlignment="Center"/></StackPanel></Button>
                 </WrapPanel>
             </Border>
-            <TextBlock Grid.Row="5" x:Name="Status" Classes="hint" TextWrapping="Wrap"/>
+            <TextBlock Grid.Row="4" x:Name="Status" Classes="hint" TextWrapping="Wrap"/>
         </Grid>
     </DockPanel>
 </Window>
