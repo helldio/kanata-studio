@@ -1,0 +1,6 @@
+;; Shared by the editing profile. Local formatting is intentional.
+(deftemplate select-and-find (select)
+  (macro $select 40 C-f))
+(defalias
+  shared-find (t! select-and-find C-a)
+  shared-symbol (unicode "("))

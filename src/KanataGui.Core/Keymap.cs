@@ -1,6 +1,7 @@
 namespace KanataGui.Core;
 
 public sealed record SourceKey(string Name, int Row, double Width);
+public sealed record NativeBlock(string? Directive, ReadOnlyMemory<char> Source);
 
 public sealed partial class Keymap
 {
@@ -9,6 +10,23 @@ public sealed partial class Keymap
     public string Text { get; }
     public IReadOnlyList<SourceKey> Keys { get; }
     public IReadOnlyList<string> LayerNames { get; }
+
+    // The complete native source is authoritative. Visual models index spans in it.
+    // Blocks with no directive contain the unparsed text between forms, including comments.
+    public IEnumerable<NativeBlock> NativeBlocks
+    {
+        get
+        {
+            int end = 0;
+            foreach (var form in _forms)
+            {
+                if (end < form.Start) yield return new NativeBlock(null, Text.AsMemory(end, form.Start - end));
+                yield return new NativeBlock(form.Items![0].Read(Text), Text.AsMemory(form.Start, form.End - form.Start));
+                end = form.End;
+            }
+            if (end < Text.Length) yield return new NativeBlock(null, Text.AsMemory(end));
+        }
+    }
 
     private readonly IReadOnlyList<Expression> _forms;
     private Keymap(string text, SourceKey[] keys, Layer[] layers, IReadOnlyList<Expression> forms)
@@ -118,6 +136,6 @@ public sealed partial class Keymap
     private Keymap Replace(Expression old, string action)
     {
         if (action == old.Read(Text)) return this;
-        return Parse(NativeSyntax.ReplaceSpan(Text, old, action));
+        return Parse(NativeSyntax.ReplaceKeepingComments(Text, old, action));
     }
 }

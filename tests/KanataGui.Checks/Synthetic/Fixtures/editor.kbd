@@ -1,0 +1,42 @@
+;; Editing profile — compact navigation and punctuation
+(include "shared actions.kbd")
+(deftemplate quieter-layer-logs () log-layer-changes no)
+
+(defcfg process-unmapped-keys yes
+  concurrent-tap-hold true
+  (t! quieter-layer-logs)
+  transparent-key-resolution layer-stack
+  linux-output-device-name "Studio test keyboard"
+  linux-dev-names-exclude #| avoid the virtual keyboard loop |# ("Virtual Input" "Keyboard (emulated)"))
+
+(defsrc tab q w e r t
+        u i o p bspc caps)
+(defvar tap-time 145  chord-time 52)
+(defhands (left q w e r t) (right u i o p))
+
+(platform (winiov2 wintercept linux macos)
+  (defalias local-select C-a))
+(deftemplate insert-alias (name action) $name $action)
+(defalias (t! insert-alias sentence-start (one-shot 420 lsft)))
+(defalias
+  edit-quote (tap-dance-eager $tap-time ((unicode r#"""#) (unicode "'")))
+  pane (fork o C-o (lctl))
+  toggle-word (caps-word 1850)
+  control (tap-hold-opposite-hand 170 caps lctl)
+  page (switch ((layer edit)) pgdn break (lsft) pgup fallthrough () p break))
+
+(deflayer typing
+  tab  q  @edit-quote  @shared-find  @sentence-start  (layer-while-held edit)
+  @shared-symbol  i  @pane  @page  (macro bspc 22 bspc)  @control)
+#| Keep a separate layer map for one-handed scrolling. |#
+(deflayermap (reading) q home w pgup e pgdn r end)
+(deflayer edit
+  sldr (layer-switch reading) _ _ _ _
+  home down up end del @toggle-word)
+
+(defvirtualkeys bullet (unicode "•"))
+(defseq bullet (b u))
+(defchordsv2 (w e) @shared-find $chord-time first-release (reading))
+(defoverrides (lctl bspc) (lctl w))
+
+;; Keep trailing comments even when the last line has no newline.

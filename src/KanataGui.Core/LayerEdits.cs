@@ -54,13 +54,11 @@ public sealed partial class Keymap
             foreach (var child in items)
                 foreach (var reference in Visit(child)) yield return reference;
         }
-        foreach (var form in _forms)
+        IEnumerable<Reference> VisitForm(Expression form)
         {
-            if (form == excluding) continue;
-            var fields = form.Items!;
+            if (form == excluding || form.Items is not { Count: > 0 } fields) yield break;
             switch (fields[0].Read(Text))
             {
-                case "defsrc": continue;
                 case "defchordsv2":
                     for (int i = 1; i + 4 < fields.Count; i += 5)
                     {
@@ -70,12 +68,18 @@ public sealed partial class Keymap
                                 yield return new(token, disabled.Select(Target).ToArray());
                     }
                     break;
-                default:
+                case "platform" or "environment":
+                    foreach (var nested in fields.Skip(2))
+                        foreach (var reference in VisitForm(nested))
+                            yield return reference;
+                    break;
+                case "deflayer" or "deflayermap" or "defalias" or "defvar" or "defvirtualkeys" or "deffakekeys" or "deftemplate":
                     foreach (var child in fields.Skip(1))
                         foreach (var reference in Visit(child)) yield return reference;
                     break;
             }
         }
+        return _forms.SelectMany(VisitForm);
     }
 
     public int ExternalLayerReferences(int index) =>

@@ -110,7 +110,7 @@ public sealed class WindowsKanataRuntime : KanataRuntimeService
 
     public override Keymap PrepareBindingEdit(Keymap current, Keymap edited)
     {
-        if (edited.WindowsAltGr != null) return edited;
+        if (!edited.CanEditConfigOptions || edited.WindowsAltGr != null) return edited;
 
         for (int index = 0; index < edited.Keys.Count; index++)
         {

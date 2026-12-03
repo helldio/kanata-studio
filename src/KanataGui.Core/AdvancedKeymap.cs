@@ -18,6 +18,10 @@ public sealed partial class Keymap
         foreach (var form in Forms("defalias"))
         {
             var fields = form.Items!;
+            // A template expansion in the name position may splice in several pairs.
+            // Keep that whole block native so the alias editor never edits a guessed value span.
+            if (fields.Count % 2 == 0 || fields.Skip(1).Where((_, i) => i % 2 == 0).Any(name => name.Items != null))
+                continue;
             for (int i = 1; i + 1 < fields.Count; i += 2)
                 yield return (fields[i], fields[i + 1]);
         }
@@ -133,7 +137,7 @@ public sealed partial class Keymap
                 if (i == 0 && previous.Keys.SequenceEqual(chord.Keys) ||
                     i == 4 && previous.DisabledLayers.SequenceEqual(chord.DisabledLayers) ||
                     old[i].Read(Text) == fields[i]) continue;
-                updated = NativeSyntax.ReplaceSpan(updated, old[i], fields[i]);
+                updated = NativeSyntax.ReplaceKeepingComments(updated, old[i], fields[i]);
             }
             edited = Parse(updated);
         }

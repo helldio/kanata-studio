@@ -131,7 +131,9 @@ internal static partial class Program
             catch (IOException) { rejected = true; }
             Require(rejected, "Export replaced an existing file without overwrite permission.");
             Require(File.ReadAllBytes(destination).SequenceEqual(expected), "Failed export changed the destination.");
-            Require(Directory.GetFiles(folder).SequenceEqual([destination]), "Export left a temporary profile.");
+            Require(File.ReadAllText(destination + ".bak") == template.Text, "Export did not back up the original destination.");
+            Require(Directory.GetFiles(folder).Order().SequenceEqual(new[] { destination, destination + ".bak" }.Order()),
+                "Export left a temporary profile.");
         }
         finally { Directory.Delete(folder, recursive: true); }
     }

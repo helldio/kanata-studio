@@ -1,0 +1,64 @@
+;; Workstation profile — home-row navigation and shortcuts
+;; F24 is reserved for the keyboard firmware.
+
+(defcfg
+  process-unmapped-keys (all-except f24)
+  concurrent-tap-hold   yes
+  sequence-input-mode   visible-backspaced  ;; leave typed input if no sequence matches
+  chords-v2-min-idle     #| tolerate fast typing |#  25
+)
+
+#| Retain this draft note, including unbalanced parentheses: ))(
+   This section documents the media layer. |#
+(defvar tap 180  hold 215  target nav)
+(defhands
+  (left  a s d f)
+  (right j k l ;))
+(deftemplate hold-layer (ms key layer)
+  (tap-hold $ms $ms $key (layer-while-held $layer)))
+
+(defvirtualkeys
+  em-dash (unicode "—")
+  initials (macro S-k 18 S-s))
+(defseq em-dash (m d))
+(defseq initials (s i))
+
+(defalias
+  dance (tap-dance 170 (s (one-shot 375 lsft))) ;; Shift on the second tap
+  window (fork d C-tab (lalt ralt))
+  terminal (macro C-S-t 35 l s ret)
+  clipboard (switch
+              ((layer nav)) C-c break
+              ((key-history x 2)) C-v fallthrough
+              () j break)
+  word (caps-word 2200)
+  shift-once (one-shot 300 lsft)
+  nav-space (t! hold-layer 190 spc $target)
+)
+
+(defsrc
+  caps a s d f
+  j k l ; spc ret esc
+)
+(deflayer base
+  (tap-hold $tap #| keep the home-row timings |# $hold esc lctl)  a  @dance  @window  @terminal
+  @clipboard  @word  @shift-once  ;  @nav-space  sldr  ret  ;; keep the two rightmost keys separate
+)
+
+(deflayermap (media)
+  a prev
+  s pp  ;; Play or pause
+  d next)
+(deflayer nav
+  _ home _ _ end
+  left down up rght _ ret (layer-switch media))
+
+(defchordsv2
+  (a d) esc 45 first-release (media)
+  (j k) @word 50 all-released ()
+)
+(defoverrides
+  (lsft 9) (9)
+  (9) (lsft 9))
+
+;; End of workstation profile. Leave the notes above in their original order.

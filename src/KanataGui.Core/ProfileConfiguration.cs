@@ -2,6 +2,8 @@ namespace KanataGui.Core;
 
 public sealed partial class Keymap
 {
+    public bool CanEditConfigOptions => Forms("defcfg").All(HasLiteralConfigEntries);
+
     public IReadOnlyDictionary<string, string> ConfigOptions()
     {
         var options = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -12,6 +14,8 @@ public sealed partial class Keymap
 
     public Keymap SetConfigOption(string name, string? value)
     {
+        if (!CanEditConfigOptions)
+            throw new FormatException("Edit the profile source to change a defcfg block without literal option pairs.");
         NativeAction.Atom(name);
         if (value != null)
         {
@@ -36,7 +40,6 @@ public sealed partial class Keymap
         if (value == null) return this;
         var config = Forms("defcfg").FirstOrDefault();
         if (config == null) return AppendForm($"(defcfg {name} {value})");
-        if (config.Items!.Count % 2 == 0) throw new FormatException("A defcfg option is missing its value.");
         int close = config.End - 1;
         int lineStart = Text.LastIndexOf('\n', close - 1) + 1;
         string field = $"  {name} {value}{Newline}";
@@ -50,8 +53,22 @@ public sealed partial class Keymap
 
     private IEnumerable<(Expression Key, Expression Value)> ConfigEntries()
     {
-        foreach (var form in Forms("defcfg"))
+        foreach (var form in Forms("defcfg").Where(HasLiteralConfigEntries))
             for (int i = 1; i + 1 < form.Items!.Count; i += 2)
                 yield return (form.Items[i], form.Items[i + 1]);
+    }
+
+    private bool HasLiteralConfigEntries(Expression form)
+    {
+        var fields = form.Items!;
+        if (fields.Count % 2 == 0) return false;
+        for (int i = 1; i < fields.Count; i += 2)
+        {
+            if (fields[i].Items != null) return false;
+            // Template expansion can splice multiple fields into the surrounding pairs.
+            if (fields[i + 1].Items is { Count: > 0 } value && value[0].Read(Text) is "t!" or "template-expand")
+                return false;
+        }
+        return true;
     }
 }

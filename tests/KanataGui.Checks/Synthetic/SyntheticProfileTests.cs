@@ -73,7 +73,7 @@ public sealed class SyntheticProfileTests(ITestOutputHelper output)
         finally { folder.Delete(recursive: true); }
     }
 
-    private static string FindEngine() => Environment.GetEnvironmentVariable("KANATA_TEST_EXECUTABLE") is { Length: > 0 } path
+    internal static string FindEngine() => Environment.GetEnvironmentVariable("KANATA_TEST_EXECUTABLE") is { Length: > 0 } path
         ? Path.GetFullPath(path)
         : ProfileFiles.FindEngine() ?? throw new FileNotFoundException(
             "Put a Kanata TTY executable on PATH or set KANATA_TEST_EXECUTABLE to its full path.");

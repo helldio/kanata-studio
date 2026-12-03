@@ -8,7 +8,9 @@ internal sealed record Expression(int Start, int End, IReadOnlyList<Expression>?
 
 internal static class NativeSyntax
 {
-    public static IReadOnlyList<Expression> Read(string text)
+    public static IReadOnlyList<Expression> Read(string text) => Read(text, null);
+
+    private static IReadOnlyList<Expression> Read(string text, List<string>? comments)
     {
         var roots = new List<Expression>();
         var stack = new Stack<(int Start, List<Expression> Items)>();
@@ -22,11 +24,13 @@ internal static class NativeSyntax
             {
                 int newline = text.IndexOf('\n', pos);
                 pos = newline < 0 ? text.Length : newline + 1;
+                comments?.Add(text[start..pos]);
                 continue;
             }
             if (ch == '#' && text.AsSpan(pos).StartsWith("|"))
             {
                 pos = FindEnd(text, pos + 1, "|#", "block comment");
+                comments?.Add(text[start..pos]);
                 continue;
             }
             if (ch == '(')
@@ -76,6 +80,36 @@ internal static class NativeSyntax
 
     private static bool IsSpace(char ch) => ch is ' ' or '\t' or '\n' or '\r' or '\f';
     internal static bool IsAtomBoundary(char ch) => IsSpace(ch) || ch is '(' or ')' or '"';
+
+    internal static string ReplaceKeepingComments(string text, Expression old, string value)
+    {
+        string previous = old.Read(text);
+        if (previous.Contains(";;", StringComparison.Ordinal) || previous.Contains("#|", StringComparison.Ordinal))
+        {
+            var original = new List<string>();
+            var replacement = new List<string>();
+            Read(previous, original);
+            Read(value, replacement);
+            var kept = replacement.GroupBy(comment => comment.TrimEnd('\r', '\n'))
+                .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+            var moved = new System.Text.StringBuilder();
+            foreach (string comment in original)
+            {
+                string content = comment.TrimEnd('\r', '\n');
+                if (kept.TryGetValue(content, out int count) && count > 0)
+                {
+                    kept[content] = count - 1;
+                    continue;
+                }
+                // The replaced action no longer has a place for this comment. Keep it immediately before the edit.
+                moved.Append(comment);
+                if (!comment.EndsWith('\n'))
+                    moved.Append(comment.StartsWith(";;", StringComparison.Ordinal) ? '\n' : ' ');
+            }
+            value = moved.Append(value).ToString();
+        }
+        return ReplaceSpan(text, old, value);
+    }
 
     internal static string ReplaceSpan(string text, Expression old, string value)
     {
