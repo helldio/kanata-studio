@@ -10,7 +10,7 @@
       <Using Namespace="System.Text" />
       <Using Namespace="System.Text.RegularExpressions" />
       <Code Type="Fragment" Language="cs"><![CDATA[
-        const string baselineCommit = "ddf75b26209b101a4d832c06c968f5b7a9bb87d1";
+        const string baselineCommit = "0f5f9273d5aaae6f84cc100ac7f84638767b9fe6";
         var start = new ProcessStartInfo("git")
         {
             WorkingDirectory = RepositoryDirectory,
