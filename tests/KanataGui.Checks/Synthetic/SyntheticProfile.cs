@@ -25,11 +25,12 @@ internal sealed class SyntheticProfile
         int variant = seed % 20;
         var random = new Random(seed);
         _newline = variant % 2 == 0 ? "\n" : "\r\n";
-        var identity = Keymap.Create().Keys;
+        var projected = PhysicalLayout.Arrange(preset == LayoutPreset.Ansi60 ? Keymap.Create().Keys : [], preset);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var physicalRows = projected.Select(row => row.Keys.Select(key => key.KeyName).Where(seen.Add).ToArray()).ToArray();
         Rows = preset == LayoutPreset.Split
-            ? identity.Select(key => key.Name).Chunk(8 + variant % 5).ToArray()
-            : PhysicalLayout.Arrange(identity, preset).Select(row => row.Keys
-                .Select(key => key.KeyName).ToArray()).ToArray();
+            ? physicalRows.SelectMany(row => row).Chunk(8 + variant % 5).ToArray()
+            : physicalRows;
         string[] keys = Rows.SelectMany(row => row).ToArray();
         Layers = variant % 3 == 0 ? ["base", $"nav-{seed}", $"symbols-{seed}", "extra"] :
             ["base", $"nav-{seed}", $"symbols-{seed}"];

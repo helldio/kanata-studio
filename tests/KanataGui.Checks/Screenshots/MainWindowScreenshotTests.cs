@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -6,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using KanataGui.Core;
@@ -32,8 +34,10 @@ public sealed class MainWindowScreenshotTests
             Assert.True(bottomRight.X <= board.Bounds.Width && bottomRight.Y <= board.Bounds.Height);
         });
         var palette = window.GetVisualDescendants().OfType<Button>()
-            .Where(button => button.Tag is "Combos" or "TapDance" or "Macros" or "Overrides" or "Aliases").ToArray();
+            .Where(button => button.Tag is "Chords" or "TapDance" or "Macros" or "Overrides" or "Aliases").ToArray();
         Assert.Equal(5, palette.Length);
+        var chords = Assert.Single(palette, button => Equals(button.Tag, "Chords"));
+        Assert.Contains(chords.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == "Chords");
         double keyboardBottom = board.TranslatePoint(new Point(0, board.Bounds.Height), window)!.Value.Y;
         Assert.All(palette, button => Assert.True(button.IsEffectivelyVisible && button.IsEnabled
             && button.TranslatePoint(default, window)!.Value.Y >= keyboardBottom));
@@ -169,7 +173,7 @@ public sealed class MainWindowScreenshotTests
         var preset = Control<ComboBox>(window, "Preset");
         Assert.Equal("ANSI Full-size (100%)", preset.SelectedItem?.ToString());
         Assert.Equal(new[] { "ANSI 60%", "ANSI 75% / ThinkPad", "ANSI TKL (80%)", "ANSI Full-size (100%)",
-            "ABNT2 / ISO", "Split / Ortho Grid" }, preset.Items.Select(item => item?.ToString()));
+            "ABNT2 / ISO", "ABNT2 75%", "ABNT2 Full-size (100%)", "Split / Ortho Grid" }, preset.Items.Select(item => item?.ToString()));
 
         var keyboard = Control<Grid>(window, "Keyboard");
         var keys = keyboard.Children.OfType<Button>().ToArray();
@@ -180,6 +184,7 @@ public sealed class MainWindowScreenshotTests
         var numpadPlus = keys.Single(key => document.Keys[(int)key.Tag!].Name == "kp+");
         Assert.Equal(2, Grid.GetRowSpan(numpadEnter));
         Assert.Equal(2, Grid.GetRowSpan(numpadPlus));
+        AssertFunctionRow(keyboard);
         AssertKeyboardFits(window, keys);
         ScreenshotHelper.Capture(window, "05-layout-fullsize.png");
 
@@ -213,35 +218,114 @@ public sealed class MainWindowScreenshotTests
     public void RemainingPhysicalLayouts()
     {
         using var studio = new StudioWindow(height: 760);
-        var preset = Control<ComboBox>(studio.Window, "Preset");
-        foreach (var (index, name) in new[] { (2, "06-layout-tkl.png"), (4, "07-layout-iso.png"), (5, "08-layout-split.png") })
+        foreach (var (preset, name) in new[]
         {
-            preset.SelectedIndex = index;
-            Dispatcher.UIThread.RunJobs();
-            studio.Window.UpdateLayout();
-            Assert.NotEmpty(Control<Grid>(studio.Window, "Keyboard").Children.OfType<Button>());
+            ("ANSI TKL (80%)", "06-layout-tkl.png"), ("ABNT2 / ISO", "07-layout-iso.png"),
+            ("Split / Ortho Grid", "08-layout-split.png")
+        })
+        {
+            SelectPreset(studio.Window, preset);
+            var keyboard = Control<Grid>(studio.Window, "Keyboard");
+            if (preset != "Split / Ortho Grid") AssertFunctionRow(keyboard);
+            foreach (var unmapped in keyboard.Children.OfType<Button>().Where(button => Equals(button.Tag, -1)))
+            {
+                string nameOnly = AutomationProperties.GetName(unmapped)!.Split(" → ")[0];
+                Assert.Equal(nameOnly, Assert.Single(unmapped.GetVisualDescendants().OfType<TextBlock>()).Text);
+                Assert.InRange(Assert.IsAssignableFrom<IBrush>(unmapped.Background).Opacity, 0.01, 0.99);
+            }
             ScreenshotHelper.Capture(studio.Window, name);
         }
     }
 
     [AvaloniaTheory]
-    [InlineData(0, "60")]
-    [InlineData(1, "75")]
-    [InlineData(2, "tkl")]
-    [InlineData(3, "fullsize")]
-    [InlineData(4, "iso")]
-    [InlineData(5, "split")]
-    public void PhysicalLayoutsAtMinimumWindowSize(int index, string name)
+    [InlineData("ANSI 60%", "60")]
+    [InlineData("ANSI 75% / ThinkPad", "75")]
+    [InlineData("ANSI TKL (80%)", "tkl")]
+    [InlineData("ANSI Full-size (100%)", "fullsize")]
+    [InlineData("ABNT2 / ISO", "iso")]
+    [InlineData("ABNT2 75%", "abnt2-75")]
+    [InlineData("ABNT2 Full-size (100%)", "abnt2-fullsize")]
+    [InlineData("Split / Ortho Grid", "split")]
+    public void PhysicalLayoutsAtMinimumWindowSize(string preset, string name)
     {
         using var studio = new StudioWindow(ChecksProgram.FullSizeProfile().AddSourceKey("ro").AddSourceKey("nubs"));
         var window = studio.Window;
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
-        Control<ComboBox>(window, "Preset").SelectedIndex = index;
-        Dispatcher.UIThread.RunJobs();
+        SelectPreset(window, preset);
         var keys = Control<Grid>(window, "Keyboard").Children.OfType<Button>().ToArray();
-        Assert.Equal(Enumerable.Range(0, 106), keys.Select(key => Assert.IsType<int>(key.Tag)).Where(key => key >= 0).Order());
+        Assert.Equal(Enumerable.Range(0, 106), keys.Select(key => Assert.IsType<int>(key.Tag)).Where(key => key >= 0).Distinct().Order());
         ScreenshotHelper.Capture(window, $"24-minimum-layout-{name}.png");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(LayoutPreset.Abnt2_75, "ABNT2 75%", "29-layout-abnt2-75.png")]
+    [InlineData(LayoutPreset.Abnt2FullSize, "ABNT2 Full-size (100%)", "30-layout-abnt2-fullsize.png")]
+    public void Abnt2PresetsDisplayAndHitTestTheIsoEnter(LayoutPreset preset, string label, string screenshot)
+    {
+        using var studio = new StudioWindow(ChecksProgram.Abnt2Profile(preset), height: 760);
+        var window = studio.Window;
+        if (preset == LayoutPreset.Abnt2FullSize)
+            Assert.Equal(label, Control<ComboBox>(window, "Preset").SelectedItem?.ToString());
+        SelectPreset(window, label);
+        var keyboard = Control<Grid>(window, "Keyboard");
+        var enter = Keycaps(keyboard, "ret").Single();
+        var backslash = Keycaps(keyboard, "bksl").Single();
+        var backspace = Keycaps(keyboard, "bspc").Single();
+        var shift = Keycaps(keyboard, "rsft").Single();
+        Assert.True(enter.Clip!.FillContains(new Point(2, 2)));
+        Assert.False(enter.Clip.FillContains(new Point(2, enter.Height - 2)));
+        Assert.Equal(backspace.Bounds.Right, enter.Bounds.Right, 1);
+        Assert.Equal(shift.Bounds.Right, enter.Bounds.Right, 1);
+        Assert.Equal(60, backslash.Width);
+        ScreenshotHelper.Capture(window, screenshot);
+
+        PointerClick(window, enter, new Point(5, 10));
+        Assert.StartsWith("base / ret", Control<TextBlock>(window, "SelectedBinding").Text);
+        PointerClick(window, backslash, new Point(backslash.Width - 4, backslash.Height / 2));
+        Assert.StartsWith("base / bksl", Control<TextBlock>(window, "SelectedBinding").Text);
+        PointerClick(window, enter, new Point(enter.Width - 10, enter.Height - 10));
+        Assert.StartsWith("base / ret", Control<TextBlock>(window, "SelectedBinding").Text);
+    }
+
+    [AvaloniaFact]
+    public void SplitThumbCopiesSelectOneSourceBinding()
+    {
+        using var studio = new StudioWindow(height: 760);
+        var window = studio.Window;
+        SelectPreset(window, "Split / Ortho Grid");
+        var keyboard = Control<Grid>(window, "Keyboard");
+        var innerColumn = new[] { "7", "u", "j", "n" }.Select(name => Keycaps(keyboard, name).Single()).ToArray();
+        var spaces = Keycaps(keyboard, "spc").OrderBy(button => button.Bounds.Left).ToArray();
+        Assert.Equal(2, spaces.Length);
+        Assert.Equal(spaces[0].Tag, spaces[1].Tag);
+        Assert.All(innerColumn, button => Assert.Equal(spaces[1].Bounds.Left, button.Bounds.Left, 1));
+        PointerClick(window, spaces[1]);
+        Assert.Equal("base / spc    →    spc", Control<TextBlock>(window, "SelectedBinding").Text);
+        Assert.All(spaces, button => Assert.Same(StudioTheme.Brush("Accent"), button.BorderBrush));
+    }
+
+    private static IEnumerable<Button> Keycaps(Grid keyboard, string name) =>
+        keyboard.Children.OfType<Button>().Where(button => AutomationProperties.GetName(button)?.StartsWith(name + " → ") == true);
+
+    private static void AssertFunctionRow(Grid keyboard)
+    {
+        var row = keyboard.Children.OfType<Button>().Where(button => Grid.GetRow(button) == 0).ToArray();
+        Assert.Equal(16, row.Length);
+        Assert.All(row, button => Assert.Equal(button.Width, button.Height));
+        double unit = keyboard.RowDefinitions[0].Height.Value;
+        Assert.Equal(unit, keyboard.RowDefinitions[1].Height.Value);
+        Assert.Equal(2 * unit, row[1].Bounds.Left - row[0].Bounds.Left, 1);
+        Assert.Equal(1.5 * unit, row[5].Bounds.Left - row[4].Bounds.Left, 1);
+        Assert.Equal(1.5 * unit, row[9].Bounds.Left - row[8].Bounds.Left, 1);
+    }
+
+    private static void SelectPreset(Window window, string label)
+    {
+        var chooser = Control<ComboBox>(window, "Preset");
+        chooser.SelectedItem = Assert.Single(chooser.Items, item => item?.ToString() == label);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
     }
 
     [AvaloniaFact]
@@ -297,7 +381,7 @@ public sealed class MainWindowScreenshotTests
             (new LoginDialog(new LoginStartup(OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux,
                 studio.DirectoryPath), null, null), "15-login-settings.png"),
             (new AliasEditor(document, null), "16-alias-editor.png"),
-            (new ChordEditor(document, null), "17-combo-editor.png")
+            (new ChordEditor(document, null), "17-chord-editor.png")
         };
         foreach (var (dialog, file) in dialogs)
         {
@@ -421,11 +505,10 @@ public sealed class MainWindowScreenshotTests
     private static T Control<T>(Window window, string name) where T : Control =>
         Assert.IsType<T>(window.FindControl<T>(name));
 
-    private static void PointerClick(Window window, Control target)
+    private static void PointerClick(Window window, Control target, Point? position = null)
     {
         window.UpdateLayout();
-        var center = new Point(target.Bounds.Width / 2, target.Bounds.Height / 2);
-        var point = target.TranslatePoint(center, window);
+        var point = target.TranslatePoint(position ?? new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window);
         Assert.NotNull(point);
         window.MouseDown(point.Value, MouseButton.Left);
         window.MouseUp(point.Value, MouseButton.Left);

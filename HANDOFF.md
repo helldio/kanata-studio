@@ -2,9 +2,9 @@
 
 ## Automated verification checkpoint
 
-Run `dotnet test KanataGui.slnx` for the console harness, 120 seeded profile round trips, a negative parser case, and 34 Avalonia headless cases. The profile matrix uses each of the six presets with multiple layers, advanced actions, native overrides, global chords, settings, comments, and a relative include. Kanata 1.12.0 on Windows accepted all 120 profiles with exit 0. It returned exit 1 for an unknown action and a missing include. The failed direct save preserved the saved bytes. Set `KANATA_TEST_EXECUTABLE` when the TTY binary is outside `PATH`.
+Run `dotnet test KanataGui.slnx` for the console harness, 160 seeded profile round trips, a negative parser case, and 39 Avalonia headless cases. The profile matrix uses each of the eight presets with multiple layers, advanced actions, native overrides, global chords, settings, comments, and a relative include. Kanata 1.12.0 on Windows accepted all 160 profiles with exit 0. It returned exit 1 for an unknown action and a missing include. The failed direct save preserved the saved bytes. Set `KANATA_TEST_EXECUTABLE` when the TTY binary is outside `PATH`.
 
-The headless runs cover dialog commits, cancellation, invalid drafts, native previews, and minimum-size keyboard layouts. They produced 47 PNGs in `artifacts/screenshots/`. The layout checks found overlapping ISO key hit areas, unreachable custom key rows, and partially visible picker controls. The corrected toolbar wraps within the space left by the profile header. Hardware remapping, OS file picker surfaces, and an actual graphical sign-in remain outside headless verification.
+The headless runs cover dialog commits, cancellation, invalid drafts, native previews, and minimum-size keyboard layouts. They produce 51 PNGs in `artifacts/screenshots/`, including the Chords library and editor and both new ABNT2 presets. The geometry checks cover the ISO Enter polygon and the Backslash key beside it, square function keys, and aligned split columns with shared thumb bindings. Hardware remapping, OS file picker surfaces, and an actual graphical sign-in remain outside headless verification.
 
 ## Profile settings checkpoint
 

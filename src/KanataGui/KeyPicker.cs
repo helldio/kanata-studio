@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -62,11 +61,7 @@ internal sealed class KeyPicker : StackPanel
             {
                 if (placement.Index < 0) continue;
                 var cap = Cap(keys[placement.Index].Name);
-                cap.Width = 33 * placement.Width - 2;
-                cap.HorizontalAlignment = HorizontalAlignment.Left;
-                cap.Margin = new Thickness(1 + 33 * placement.Left, 1, 1, 1);
-                Grid.SetRow(cap, row);
-                Grid.SetRowSpan(cap, placement.RowSpan);
+                KeycapGeometry.Place(cap, placement, row, 33, KeyRowHeight, 1);
                 caps.Add(cap);
                 keyboard.Children.Add(cap);
             }

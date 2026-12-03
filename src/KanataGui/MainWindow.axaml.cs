@@ -27,6 +27,8 @@ public partial class MainWindow : Window
         new(LayoutPreset.Tenkeyless, "ANSI TKL (80%)"),
         new(LayoutPreset.FullSize, "ANSI Full-size (100%)"),
         new(LayoutPreset.Iso, "ABNT2 / ISO"),
+        new(LayoutPreset.Abnt2_75, "ABNT2 75%"),
+        new(LayoutPreset.Abnt2FullSize, "ABNT2 Full-size (100%)"),
         new(LayoutPreset.Split, "Split / Ortho Grid")
     ];
 
@@ -142,8 +144,7 @@ public partial class MainWindow : Window
         if (layer < 0 || layer >= _document.LayerNames.Count || Preset.SelectedItem is not LayoutOption layout) return;
         int savedLayer = _saved.Keys.SequenceEqual(_document.Keys)
             ? _saved.LayerNames.ToList().IndexOf(_document.LayerNames[layer]) : -1;
-        const double unit = 62;
-        const double rowHeight = 64;
+        const double unit = 64;
         var rows = PhysicalLayout.Arrange(_document.Keys, layout.Preset);
         BoardScroll.VerticalScrollBarVisibility = layout.Preset == LayoutPreset.Split || rows.Any(row => row.IsCustom)
             ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -160,9 +161,7 @@ public partial class MainWindow : Window
                 custom = true;
             }
             int row = Keyboard.RowDefinitions.Count;
-            double height = row == 0 && layout.Preset is LayoutPreset.Ansi75 or LayoutPreset.Iso ? rowHeight * 1.25 :
-                row == 0 && layout.Preset is LayoutPreset.Tenkeyless or LayoutPreset.FullSize ? rowHeight * 1.5 : rowHeight;
-            Keyboard.RowDefinitions.Add(new RowDefinition(height, GridUnitType.Pixel));
+            Keyboard.RowDefinitions.Add(new RowDefinition(unit, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
             {
                 int index = placement.Index;
@@ -172,51 +171,35 @@ public partial class MainWindow : Window
                 string? badge = _document.BindingBadge(binding);
                 bool modified = !unmapped && (savedLayer < 0 || binding != _saved.Binding(savedLayer, index));
                 var grid = new Grid();
-                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                grid.RowDefinitions.Add(new RowDefinition());
-                var top = new DockPanel();
-                if (badge != null)
+                bool showSource = !unmapped && placement.Height >= 1;
+                if (showSource)
                 {
-                    var marker = new Border { Background = Ink(badge), CornerRadius = new CornerRadius(3), Padding = new Thickness(3,0,3,0),
-                        Child = new TextBlock { Text = badge, FontSize = 9, FontWeight = FontWeight.Bold, Foreground = Ink("Surface") } };
-                    DockPanel.SetDock(marker, Dock.Right);
-                    top.Children.Add(marker);
+                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    grid.RowDefinitions.Add(new RowDefinition());
+                    var top = new DockPanel();
+                    if (badge != null)
+                    {
+                        var marker = new Border { Background = Ink(badge), CornerRadius = new CornerRadius(3), Padding = new Thickness(3,0,3,0),
+                            Child = new TextBlock { Text = badge, FontSize = 9, FontWeight = FontWeight.Bold, Foreground = Ink("Surface") } };
+                        DockPanel.SetDock(marker, Dock.Right);
+                        top.Children.Add(marker);
+                    }
+                    top.Children.Add(new TextBlock { Text = source, FontSize = 11, Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
+                    grid.Children.Add(top);
                 }
-                top.Children.Add(new TextBlock { Text = unmapped ? "–" : source, FontSize = 11, Foreground = Ink("Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
-                grid.Children.Add(top);
                 string label = unmapped ? source : KeycapLabel(binding);
                 var action = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeight.Bold, TextAlignment = TextAlignment.Center,
                     Foreground = Ink(unmapped ? "Muted" : modified ? "Warning" : "Ink"), VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis };
-                Grid.SetRow(action, 1);
+                if (showSource) Grid.SetRow(action, 1);
                 grid.Children.Add(action);
-                var button = new Button { Classes = { "keycap" }, Content = grid,
-                    Width = placement.Width * unit - 4, Height = placement.RowSpan * rowHeight - 4, Tag = index,
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Margin = new Thickness(2 + placement.Left * unit, 2, 2, 2) };
-                if (placement.IsIsoEnter)
+                var button = new Button { Classes = { "keycap" }, Content = grid, Tag = index, Padding = new Thickness(5, 4) };
+                if (unmapped)
                 {
-                    // The lower quarter-unit cutout gives the ISO Enter its stepped shape.
-                    double w = placement.Width * unit - 4;
-                    double h = placement.RowSpan * rowHeight - 4;
-                    double notch = unit * 0.25;
-                    var shape = new Avalonia.Controls.Shapes.Path
-                    {
-                        Data = Geometry.Parse(FormattableString.Invariant($"M 1,1 L {w - 1},1 L {w - 1},{h - 1} L {notch},{h - 1} L {notch},{rowHeight} L 1,{rowHeight} Z")),
-                        Fill = Ink("Cap"), Stroke = new SolidColorBrush(Color.Parse("#49494C")), StrokeThickness = 1,
-                        IsHitTestVisible = false
-                    };
-                    button.Content = null;
-                    var overlay = new Grid();
-                    overlay.Children.Add(shape);
-                    overlay.Children.Add(grid);
-                    button.Content = overlay;
-                    button.Padding = new Thickness(0);
-                    button.Background = Brushes.Transparent;
-                    button.BorderThickness = new Thickness(0);
+                    button.Background = Ink("UnmappedCap");
+                    button.BorderBrush = Ink("Line");
                 }
-                Grid.SetRow(button, row);
-                Grid.SetRowSpan(button, placement.RowSpan);
+                KeycapGeometry.Place(button, placement, row, unit, unit, 2);
                 ToolTip.SetTip(button, $"{source} → {binding}");
                 if (modified || index == _selectedKey) button.BorderBrush = Ink(index == _selectedKey ? "Accent" : "Warning");
                 AutomationProperties.SetName(button, $"{source} → {binding}");
@@ -239,13 +222,15 @@ public partial class MainWindow : Window
                     }
                     if (_selectedKey is int previous)
                     {
-                        var prior = KeyButton(previous);
-                        prior?.ClearValue(Button.BorderBrushProperty);
-                        if (prior != null && (savedLayer < 0 || _document.Binding(layer, previous) != _saved.Binding(savedLayer, previous)))
-                            prior.BorderBrush = Ink("Warning");
+                        foreach (var prior in KeyButtons(previous))
+                        {
+                            prior.ClearValue(Button.BorderBrushProperty);
+                            if (savedLayer < 0 || _document.Binding(layer, previous) != _saved.Binding(savedLayer, previous))
+                                prior.BorderBrush = Ink("Warning");
+                        }
                     }
                     _selectedKey = index;
-                    button.BorderBrush = Ink("Accent");
+                    foreach (var matching in KeyButtons(index)) matching.BorderBrush = Ink("Accent");
                     RefreshInspector();
                 };
                 if (!unmapped) button.DoubleTapped += (_, _) => EditBinding(button, new RoutedEventArgs());
@@ -254,7 +239,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private Button? KeyButton(int index) => Keyboard.Children.OfType<Button>().FirstOrDefault(button => Equals(button.Tag, index));
+    private IEnumerable<Button> KeyButtons(int index) => Keyboard.Children.OfType<Button>().Where(button => Equals(button.Tag, index));
 
     private void RefreshInspector()
     {
@@ -282,7 +267,7 @@ public partial class MainWindow : Window
             RefreshInspector();
             RefreshState();
         }
-        KeyButton(index)?.Focus();
+        KeyButtons(index).FirstOrDefault()?.Focus();
     }
 
     private static string KeycapLabel(string binding)

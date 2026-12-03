@@ -34,7 +34,7 @@ internal static class ProfileSettingCatalog
             [("Base layer", "to-base-layer"), ("Layer stack", "layer-stack")]),
         new(Layers, "log-layer-changes", "Log layer changes", "Include layer activations in Kanata's process output.", Toggle),
         new(Layers, "override-release-on-activation", "Tap override output", "Press and immediately release the override output when it activates.", Toggle),
-        new(Timing, "concurrent-tap-hold", "Allow overlapping tap-holds", "Evaluate multiple tap-hold decisions together. Chordsv2 combos require this option.", Toggle),
+        new(Timing, "concurrent-tap-hold", "Allow overlapping tap-holds", "Evaluate multiple tap-hold decisions together. The defchordsv2 directive requires this option.", Toggle),
         new(Timing, "tap-hold-require-prior-idle", "Idle time before holds (ms)", "Treat a tap-hold as a tap when typing resumed within this interval.", Minimum: 0),
         new(Timing, "chords-v2-min-idle", "Chord idle time (ms)", "Set how much time must pass without key activity before chord detection resumes.", Minimum: 5),
         new(Timing, "rapid-event-delay", "Rapid event delay (ms)", "Pause between certain synthesized events so applications can receive them in order.", Minimum: 0),

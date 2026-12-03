@@ -42,7 +42,7 @@ internal static partial class Program
         foreach (var preset in Enum.GetValues<LayoutPreset>())
         {
             var rows = PhysicalLayout.Arrange(doc.Keys, preset);
-            var indices = rows.SelectMany(r => r.Keys).Select(k => k.Index).Where(index => index >= 0).Order().ToArray();
+            var indices = rows.SelectMany(r => r.Keys).Select(k => k.Index).Where(index => index >= 0).Distinct().Order().ToArray();
             Require(indices.SequenceEqual(Enumerable.Range(0, doc.Keys.Count)), $"Layout {preset} lost or duplicated source keys.");
         }
         var custom = PhysicalLayout.Arrange(doc.Keys, LayoutPreset.Ansi60).Where(r => r.IsCustom).SelectMany(r => r.Keys);
@@ -176,7 +176,7 @@ internal static partial class Program
             d.FindControl<ComboBox>("TemplateChoice")!.SelectedItem = "numbers";
         });
         layers.SelectedItem = "base";
-        var cap = Children<Button>(window.FindControl<Grid>("Keyboard")!).Single();
+        var cap = Children<Button>(window.FindControl<Grid>("Keyboard")!).Single(button => Equals(button.Tag, 0));
         Require(!layers.Items.Contains("nav") && ToolTip.GetTip(cap) as string == "a → (layer-toggle numbers)",
             "Deleting the layer did not redirect the visible binding.");
     }

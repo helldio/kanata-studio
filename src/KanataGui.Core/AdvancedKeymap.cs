@@ -75,7 +75,7 @@ public sealed partial class Keymap
     {
         var forms = Forms("defchordsv2").ToArray();
         if (forms.Length > 1 || forms.Length == 1 && (forms[0].Items!.Count - 1) % 5 != 0)
-            throw new FormatException("Expected one defchordsv2 block containing five fields per combo.");
+            throw new FormatException("Expected one defchordsv2 block containing five fields per chord.");
         return forms.FirstOrDefault();
     }
 
@@ -89,7 +89,7 @@ public sealed partial class Keymap
             for (int i = 1; i < fields.Count; i += 5)
             {
                 if (fields[i].Items == null || fields[i + 4].Items == null)
-                    throw new FormatException("The combo editor requires literal key and layer lists.");
+                    throw new FormatException("The chord editor requires literal key and layer lists.");
                 chords.Add(new Chord(NativeAction.Parts(fields[i].Read(Text)), fields[i + 1].Read(Text),
                     fields[i + 2].Read(Text), fields[i + 3].Read(Text), NativeAction.Parts(fields[i + 4].Read(Text))));
             }
@@ -119,7 +119,7 @@ public sealed partial class Keymap
         if (chord.DisabledLayers.Except(LayerNames).Any())
             throw new FormatException("Select existing layers.");
         if (Chords.Where((_, i) => i != index).Any(c => c.Keys.ToHashSet().SetEquals(chord.Keys)))
-            throw new FormatException("A combo already uses these keys.");
+            throw new FormatException("A chord already uses these keys.");
         var fields = chord.Fields;
         var form = ChordForm();
         Keymap edited;

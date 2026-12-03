@@ -4,6 +4,7 @@
     <SolidColorBrush x:Key="Panel" Color="#252526"/>
     <SolidColorBrush x:Key="Line" Color="#333333"/>
     <SolidColorBrush x:Key="Cap" Color="#2D2D30"/>
+    <SolidColorBrush x:Key="UnmappedCap" Color="#2D2D30" Opacity="0.4"/>
     <SolidColorBrush x:Key="Hover" Color="#3E3E42"/>
     <SolidColorBrush x:Key="Ink" Color="#F3F4F5"/>
     <SolidColorBrush x:Key="Muted" Color="#B4B6BE"/>

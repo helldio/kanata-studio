@@ -1,6 +1,6 @@
 # Kanata Studio
 
-Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and combos visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](HANDOFF.md)
+Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and chords visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](HANDOFF.md)
 
 ## Build and run
 
@@ -26,11 +26,11 @@ Invalid action syntax and invalid or duplicate layer names show an inline messag
 
 ### Keyboard view and layers
 
-**Physical layout** arranges the keys from the file's `defsrc`. The 75%, TKL, and full-size presets also show unmapped physical keys. Click one and apply a binding to add it to `defsrc`; other layers receive a transparent action (`_`). Choose **ANSI 60%**, **ANSI 75% / ThinkPad**, **ANSI TKL (80%)**, **ANSI Full-size (100%)**, **ABNT2 / ISO**, or **Split / Ortho Grid**. Opening a profile selects Full-size when it has numpad keys, ABNT2 / ISO when it has ISO keys, or TKL when it has function or navigation keys. The split view uses the authored rows with a gap between halves, or rows of twelve for a single-line source. Extra keys appear under **Custom keys**. The canvas scales to the available space, with vertical scrolling for split and custom rows when needed. The main window has a minimum size of 580 × 660. Changing the view preserves the source order, layer bindings, and saved text.
+**Physical layout** arranges the keys from the file's `defsrc`. Unmapped keys show their physical name on a dimmer keycap. Click one and apply a binding to add it to `defsrc`. Other layers receive a transparent action (`_`). Choose **ANSI 60%**, **ANSI 75% / ThinkPad**, **ANSI TKL (80%)**, **ANSI Full-size (100%)**, **ABNT2 / ISO**, **ABNT2 75%**, **ABNT2 Full-size (100%)**, or **Split / Ortho Grid**. Opening a profile with ISO and numpad keys selects **ABNT2 Full-size (100%)**. With ISO keys alone it selects **ABNT2 / ISO**. The split view has two fixed seven-column halves. Each pair of Space or Right Alt thumb keys edits the same source binding. Extra keys appear under **Custom keys**, with vertical scrolling when needed. The canvas scales to the available space. The main window has a minimum size of 580 × 660. Changing the view preserves the source order, layer bindings, and saved text.
 
 Each keycap shows the physical key above its assigned action. Hover for the full native expression. A blue border marks the selected key. Amber marks an edited binding. The markers **TH**, **TD**, **M**, **LYR**, and **OVR** identify tap-hold, tap-dance, macro, layer activation, and fork/switch actions, including references to locally defined aliases.
 
-**Duplicate** copies the selected layer, including its formatting. **Rename** updates the declaration and matching activation actions, switch layer conditions, and disabled-combo entries in the main file. For an action targeting a simple local variable, Studio updates the operand and preserves the variable declaration. **Delete** asks for confirmation and offers a replacement when other definitions reference the layer. Deleting the base promotes the next layer. Keep at least one positional layer.
+**Duplicate** copies the selected layer, including its formatting. **Rename** updates the declaration and matching activation actions, switch layer conditions, and disabled-chord entries in the main file. For an action targeting a simple local variable, Studio updates the operand and preserves the variable declaration. **Delete** asks for confirmation and offers a replacement when other definitions reference the layer. Deleting the base promotes the next layer. Keep at least one positional layer.
 
 The visual editor reads one nonempty top-level `defsrc` and positional `deflayer` forms in the main file. A layer must contain one action per source key. Each key shows its source name above its binding. Hover over a key to see the full expression. Adding a layer appends a native `deflayer` to the profile. Editing a binding replaces just that action. Use a text editor for layouts defined through includes, templates, or `deflayermap`. [Kanata configuration guide](https://jtroo.github.io/config.html)
 
@@ -63,7 +63,7 @@ In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Over
 | Unicode | Enter a character or string. A single character generates one Unicode action. Longer text generates a macro of Unicode actions. |
 | Special | Set a one-shot modifier or layer and timeout, configure Caps Word capitalization and continuation keys, or select live reload, transparent, or no action. |
 
-Open **Combos…** to create, edit, or delete a global input chord. Click at least two keys, choose its output, set the timeout (40 ms initially), select a release behavior, and mark any disabled layers. Applying the first combo enables Kanata's required `concurrent-tap-hold` setting. Deleting a combo preserves the other rows and leaves this setting available for other bindings.
+Open **Chords** to create, edit, or delete a global input chord. Click at least two keys, choose its output, set the timeout (40 ms initially), select a release behavior, and mark any disabled layers. Applying the first chord enables Kanata's required `concurrent-tap-hold` setting. Deleting a chord preserves the other rows and leaves this setting available for other bindings.
 
 The picker reads supported actions from existing profiles. An unfamiliar action can be retained in place or replaced. Studio preserves the surrounding source, including comments, line endings, unrelated definitions and includes. The parser resolves includes during validation. Visual selectors enumerate definitions in the main file.
 
@@ -114,13 +114,13 @@ dotnet run --project tests/KanataGui.Checks
 
 Both commands run the console harness. To supply a parser outside `PATH`, set `KANATA_TEST_EXECUTABLE` to the full path of a Kanata TTY executable, or pass the path after `--` when running the console harness directly. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable.
 
-The solution test command also generates 120 deterministic profiles across all six keyboard presets. Each case checks the parsed model, exports through the real TTY parser, and compares UTF-8 bytes and the reopened document. A failing test identifies its preset and seed. The parser tests also exercise rejected edits and missing relative includes.
+The solution test command also generates 160 deterministic profiles across all eight keyboard presets. Each case checks the parsed model, exports through the real TTY parser, and compares UTF-8 bytes and the reopened document. A failing test identifies its preset and seed. The parser tests also exercise rejected edits and missing relative includes.
 
 The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
 
 ## Repository guide
 
-The Avalonia window owns the active immutable `Keymap`, selected layer, saved-text baseline, profile path, executable, and session handle. Each modal edits a draft and returns it on Apply. The platform-selected `IKanataRuntimeService` owns executable discovery, parser invocation, launch checks, and session creation. The portable parser indexes lists and atoms by offsets into the original UTF-8 text. Binding edits replace a single expression, and combo edits can replace individual fields. Export writes a sibling candidate, checks it with Kanata from the destination directory, and moves it into place on success.
+The Avalonia window owns the active immutable `Keymap`, selected layer, saved-text baseline, profile path, executable, and session handle. Each modal edits a draft and returns it on Apply. The platform-selected `IKanataRuntimeService` owns executable discovery, parser invocation, launch checks, and session creation. The portable parser indexes lists and atoms by offsets into the original UTF-8 text. Binding edits replace a single expression, and chord edits can replace individual fields. Export writes a sibling candidate, checks it with Kanata from the destination directory, and moves it into place on success.
 
 | Directory | Responsibility |
 | --- | --- |

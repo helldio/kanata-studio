@@ -47,12 +47,12 @@ internal static partial class Program
         var chord = doc.Chords[0];
         var updated = doc.SetChord(0, chord with { Action = "esc", Timeout = "41" });
         string expected = text.Replace("concurrent-tap-hold no", "concurrent-tap-hold yes").Replace("(multi a b)40", "esc 41");
-        Require(updated.Text == expected && updated.Chords[1].Timeout == "60", "Combo edit lost comments or joined adjacent atoms.");
+        Require(updated.Text == expected && updated.Chords[1].Timeout == "60", "Chord edit lost comments or joined adjacent atoms.");
         ExpectFormat(() => doc.SetChord(null, chord with { Keys = ["s", "a"] }), "duplicate chord");
         ExpectFormat(() => doc.SetChord(null, chord with { Keys = ["a"] }), "single-key chord");
         ExpectFormat(() => updated.SetChord(0, chord with { Timeout = "0" }), "zero timeout");
         ExpectFormat(() => updated.SetChord(0, chord with { DisabledLayers = ["absent"] }), "unknown layer");
-        Require(updated.RemoveChord(0).Chords.Single().Action == "@copy", "Deleted the wrong combo.");
+        Require(updated.RemoveChord(0).Chords.Single().Action == "@copy", "Deleted the wrong chord.");
         var alias = doc.AddAlias("paste", "C-v", "other").SetAlias("other", "@paste");
         Require(alias.Text.Contains(";; keep alias comment\r\n paste C-v\r\n  other @paste"), "Alias insertion changed surrounding trivia or ordering.");
         ExpectFormat(() => alias.AddAlias("copy", "c"), "duplicate alias");
@@ -81,11 +81,11 @@ internal static partial class Program
             foreach (var action in AdvancedActions()) doc = doc.AddAlias($"action{++i}", action);
             doc = doc.SetChord(null, new Chord(["a", "s"], "@action1", "40", "first-release", ["nav"]))
                 .SetChord(null, new Chord(["s", "d"], "(caps-word 2000)", "55", "all-released", []));
-            ExpectParser(await ProfileFiles.ExportAsync(doc, path, engine, false), 0, "advanced actions and combos with relative include");
+            ExpectParser(await ProfileFiles.ExportAsync(doc, path, engine, false), 0, "advanced actions and chords with relative include");
             var reopened = ProfileFiles.Open(path);
             Require(reopened.Text == doc.Text && reopened.Aliases.Select(a => a.Action).SequenceEqual(AdvancedActions()),
                 "Advanced definitions changed on reopen.");
-            ExpectParser(await ProfileFiles.ExportAsync(doc.RemoveChord(1).RemoveChord(0), path, engine, true), 0, "last combo removed");
+            ExpectParser(await ProfileFiles.ExportAsync(doc.RemoveChord(1).RemoveChord(0), path, engine, true), 0, "last chord removed");
         }
         finally { Directory.Delete(folder, recursive: true); }
     }
@@ -179,13 +179,13 @@ internal static partial class Program
         Dispatcher.UIThread.RunJobs();
         Require(tap.Result == "(tap-hold-release-keys 180 #| hold |# 240 a @copy (s d))", "Timeout edit lost comments or actions.");
         tap.Close();
-        var combo = new ChordEditor(doc, null);
-        combo.Show(owner);
-        combo.UpdateLayout();
+        var chord = new ChordEditor(doc, null);
+        chord.Show(owner);
+        chord.UpdateLayout();
         foreach (var name in new[] { "a", "s" })
-            Children<ToggleButton>(combo).First(b => b.Tag as string == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Require(combo.Result.Replace("\r\n", "\n") == "(defchordsv2\n  (a s) esc 40 first-release ()\n)", "Combo controls and preview disagreed.");
-        combo.Close();
+            Children<ToggleButton>(chord).First(b => b.Tag as string == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(chord.Result.Replace("\r\n", "\n") == "(defchordsv2\n  (a s) esc 40 first-release ()\n)", "Chord controls and preview disagreed.");
+        chord.Close();
         Console.WriteLine("Avalonia pickers hydrated native actions and generated a shortcut from key clicks.");
     }
 }

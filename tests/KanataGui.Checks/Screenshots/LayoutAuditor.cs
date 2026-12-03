@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Xunit;
 
@@ -34,6 +35,13 @@ internal static class LayoutAuditor
                 for (int j = i + 1; j < buttons.Length; j++)
                 {
                     var overlap = buttons[i].rect.Intersect(buttons[j].rect);
+                    if (overlap.Width <= OverlapTolerance || overlap.Height <= OverlapTolerance) continue;
+                    // An ISO Enter has a rectangular layout slot and an L-shaped hit region.
+                    if (buttons[i].button.Clip != null || buttons[j].button.Clip != null)
+                    {
+                        overlap = new CombinedGeometry(GeometryCombineMode.Intersect,
+                            HitGeometry(buttons[i].button, parent), HitGeometry(buttons[j].button, parent)).Bounds;
+                    }
                     if (overlap.Width > OverlapTolerance && overlap.Height > OverlapTolerance)
                         errors.Add($"{Describe(buttons[i].button)} overlaps {Describe(buttons[j].button)} by {overlap.Size}.");
                 }
@@ -86,6 +94,11 @@ internal static class LayoutAuditor
     internal static Rect BoundsIn(Visual child, Visual ancestor) =>
         new Rect(child.Bounds.Size).TransformToAABB(child.TransformToVisual(ancestor)
             ?? throw new InvalidOperationException("The visual has no transform to its ancestor."));
+
+    private static Geometry HitGeometry(Button button, Visual parent) => button.Clip is { } clip
+        ? new CombinedGeometry(GeometryCombineMode.Intersect, new RectangleGeometry(new Rect(button.Bounds.Size)), clip)
+            { Transform = new MatrixTransform(button.TransformToVisual(parent)!.Value) }
+        : new RectangleGeometry(BoundsIn(button, parent));
 
     private static string Describe(Visual visual) =>
         $"{visual.GetType().Name} '{visual.Name ?? AutomationProperties.GetName(visual) ??

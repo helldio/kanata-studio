@@ -99,15 +99,17 @@ public sealed partial class DialogFlowTests
     }
 
     [AvaloniaFact]
-    public async Task ComboLibraryCreatesEditsAndDeletesChord()
+    public async Task ChordLibraryCreatesEditsAndDeletesChord()
     {
         using var host = new DialogHost();
         var document = Keymap.Parse(Source);
-        var library = new ProfileEditors(document, DefinitionGroup.Combos);
+        var library = new ProfileEditors(document, DefinitionGroup.Chords);
         var outcome = host.Show(library);
+        Assert.Equal("Chords", library.Title);
         Assert.False(Button(library, "Edit…").IsEnabled);
-        Click(library, Button(library, "Create combo…"));
+        Click(library, Button(library, "Create chord…"));
         var editor = Assert.IsType<ChordEditor>(Assert.Single(library.OwnedWindows));
+        Assert.Equal("Create chord", editor.Title);
         Invalid(editor, null, "DraftError", "at least two different chord keys");
         ClickKey(editor, "a");
         Invalid(editor, null, "DraftError", "at least two different chord keys");
@@ -126,6 +128,7 @@ public sealed partial class DialogFlowTests
 
         Click(library, Button(library, "Edit…"));
         editor = Assert.IsType<ChordEditor>(Assert.Single(library.OwnedWindows));
+        Assert.Equal("Edit chord", editor.Title);
         SetText(Editable(editor, "51"), "75");
         Preview(editor, "(a s) esc 75 all-released (nav)");
         Click(editor, Apply(editor));
@@ -134,7 +137,7 @@ public sealed partial class DialogFlowTests
         Assert.True(await outcome);
         Assert.Equal(new[] { "(a s)", "esc", "75", "all-released", "(nav)" }, library.Document.Chords.Single().Fields);
 
-        var remove = new ProfileEditors(library.Document, DefinitionGroup.Combos);
+        var remove = new ProfileEditors(library.Document, DefinitionGroup.Chords);
         var removal = host.Show(remove);
         Click(remove, Button(remove, "Delete"));
         Assert.Empty(remove.Document.Chords);

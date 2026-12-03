@@ -38,7 +38,7 @@ internal sealed class ChordEditor : EditorDialog
 {
     private Keymap? _candidate;
 
-    public ChordEditor(Keymap document, int? index) : base(index == null ? "Create combo" : "Edit combo", document)
+    public ChordEditor(Keymap document, int? index) : base(index == null ? "Create chord" : "Edit chord", document)
     {
         Height = 740;
         var initial = index is int i ? document.Chords[i] : new Chord([], "esc", "40", "first-release", []);
@@ -51,7 +51,7 @@ internal sealed class ChordEditor : EditorDialog
         Label(Body, "Disable on layers");
         var disabled = Chips(Body, document.LayerNames.Select(n => (n, n)), initial.DisabledLayers, Refresh);
         if (!document.ConcurrentTapHold)
-            Label(Body, "Applying this combo enables concurrent-tap-hold in defcfg.");
+            Label(Body, "Applying this chord enables concurrent-tap-hold in defcfg.");
         Generate(() =>
         {
             var chord = new Chord(keys.Selected, output(), timeout(), release(), disabled());
@@ -63,7 +63,7 @@ internal sealed class ChordEditor : EditorDialog
 }
 
 
-internal enum DefinitionGroup { Combos, TapDance, Macros, Overrides, Aliases }
+internal enum DefinitionGroup { Chords, TapDance, Macros, Overrides, Aliases }
 
 internal sealed class ProfileEditors : StudioDialog
 {
@@ -118,7 +118,7 @@ internal sealed class ProfileEditors : StudioDialog
                     DefinitionGroup.Overrides => "(fork a b (lsft))",
                     _ => "esc"
                 };
-                EditorDialog dialog = group == DefinitionGroup.Combos ? new ChordEditor(Document, create ? null : entry!.Index) :
+                EditorDialog dialog = group == DefinitionGroup.Chords ? new ChordEditor(Document, create ? null : entry!.Index) :
                     new AliasEditor(Document, create ? null : Document.Aliases[entry!.Index], initialAction: seed);
                 if (await dialog.ShowDialog<bool>(this) != true) return;
                 Document = dialog.Document;
@@ -132,10 +132,10 @@ internal sealed class ProfileEditors : StudioDialog
             }
             Reload(create ? entries.Items.Count : selected);
         }
-        EditorDialog.Command(buttons, group == DefinitionGroup.Combos ? "Create combo…" : "Create alias…", async () => await EditAsync(true));
+        EditorDialog.Command(buttons, group == DefinitionGroup.Chords ? "Create chord…" : "Create alias…", async () => await EditAsync(true));
         var edit = EditorDialog.Command(buttons, "Edit…", async () => await EditAsync(false));
         Button? delete = null;
-        if (group == DefinitionGroup.Combos) delete = EditorDialog.Command(buttons, "Delete", () =>
+        if (group == DefinitionGroup.Chords) delete = EditorDialog.Command(buttons, "Delete", () =>
         {
             int index = entries.SelectedIndex;
             Document = Document.RemoveChord(index);
@@ -158,7 +158,7 @@ internal sealed class ProfileEditors : StudioDialog
 
     private IEnumerable<Entry> List(DefinitionGroup group)
     {
-        if (group == DefinitionGroup.Combos)
+        if (group == DefinitionGroup.Chords)
         {
             var chords = Document.Chords;
             for (int i = 0; i < chords.Count; i++)

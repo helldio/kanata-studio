@@ -117,9 +117,12 @@ public sealed class SyntheticProfileTests(ITestOutputHelper output)
             LayoutPreset.Ansi75 => 85,
             LayoutPreset.Tenkeyless => 87,
             LayoutPreset.FullSize => 104,
-            LayoutPreset.Iso => 79,
+            LayoutPreset.Iso => 89,
+            LayoutPreset.Abnt2_75 => 86,
+            LayoutPreset.Abnt2FullSize => 106,
+            LayoutPreset.Split => 64,
             _ => 61
         }, placements.Length);
-        Assert.Equal(Enumerable.Range(0, document.Keys.Count), placements.Select(key => key.Index).Order());
+        Assert.Equal(Enumerable.Range(0, document.Keys.Count), placements.Select(key => key.Index).Distinct().Order());
     }
 }

@@ -15,6 +15,10 @@ internal static partial class Program
 
     internal static Keymap FullSizeProfile() => IdentityProfile(FullSizeKeys);
 
+    internal static Keymap Abnt2Profile(LayoutPreset preset) =>
+        IdentityProfile(string.Join('\n', PhysicalLayout.Arrange([], preset)
+            .Select(row => string.Join(' ', row.Keys.Select(key => key.KeyName)))));
+
     private static Keymap IdentityProfile(string source) =>
         Keymap.Parse($"(defcfg process-unmapped-keys no)\n(defsrc\n{source}\n)\n(deflayer base\n{source}\n)\n");
 
@@ -54,29 +58,87 @@ internal static partial class Program
         Require(added.Keys[^1].Name == "f1" && added.Binding(0, added.Keys.Count - 1) == "_"
             && added.Binding(1, added.Keys.Count - 1) == "_", "Adding a source key did not extend all layers.");
 
-        var isoRows = PhysicalLayout.Arrange(compact.Keys, LayoutPreset.Iso);
-        Require(isoRows.Count == 6 && isoRows[0].Keys.Select(key => key.KeyName).Take(13)
-            .SequenceEqual(new[] { "esc" }.Concat(Enumerable.Range(1, 12).Select(n => $"f{n}"))), "ISO function row is incomplete.");
-        var enter = isoRows[2].Keys.Single(key => key.IsIsoEnter);
-        Require(enter.Left == 13.5 && enter.Width == 1.5 && enter.RowSpan == 2, "ISO Enter geometry is incorrect.");
-        Require(isoRows[4].Keys.Any(key => key.KeyName == "nubs") && isoRows[4].Keys.Any(key => key.KeyName == "ro"),
-            "ISO extra keys are missing.");
-        for (int row = 1; row < 6; row++)
+        foreach (var (preset, count, width) in new[]
         {
-            var spans = isoRows[row].Keys.Select(key => (key.Left, End: key.Left + key.Width)).ToList();
-            if (row == 3) spans.Add((enter.Left, enter.Left + enter.Width));
-            var ordered = spans.OrderBy(span => span.Left).ToArray();
-            Require(ordered[0].Left == 0 && ordered[^1].End == 15 &&
-                ordered.Zip(ordered.Skip(1), (a, b) => a.End == b.Left).All(x => x), $"ISO row {row} has a gap or overlap.");
+            (LayoutPreset.Iso, 89, 18.5), (LayoutPreset.Abnt2_75, 86, 16.0), (LayoutPreset.Abnt2FullSize, 106, 23.0)
+        })
+        {
+            var profile = Abnt2Profile(preset);
+            var slots = CheckPreset(profile, preset, count, width, 6);
+            var rows = PhysicalLayout.Arrange(profile.Keys, preset);
+            var enter = slots["ret"].Key;
+            Require(slots["ret"].Row == 2 && enter.Left == 13.5 && enter.Width == 1.5 &&
+                enter.LowerInset == 0.25 && enter.Height == 2, $"{preset} ISO Enter geometry is incorrect.");
+            Require(slots["bksl"].Key.Width == 1 && slots["lsft"].Key.Width == 1.25 && slots["rsft"].Key.Width == 1.75
+                && slots["nubs"].Key.Width == 1 && slots["ro"].Key.Width == 1, $"{preset} ISO main block sizes are incorrect.");
+            Require(rows[0].Keys.All(key => key.Height == 1) && rows[0].Keys.Select(key => key.KeyName).Take(13)
+                .SequenceEqual(new[] { "esc" }.Concat(Enumerable.Range(1, 12).Select(n => $"f{n}"))), $"{preset} function row is incomplete.");
+            if (preset == LayoutPreset.Abnt2_75)
+            {
+                Require(new[] { "home", "pgup", "pgdn", "end" }.Select(name => slots[name].Row).SequenceEqual([1, 2, 3, 4]) &&
+                    slots["up"].Key.Left == slots["down"].Key.Left && slots["up"].Key.Height == 0.5 &&
+                    slots["down"].Key.Top == 0.5 && slots["left"].Key.Left == 13 && slots["rght"].Key.Left == 15,
+                    "ABNT2 75% navigation or compact arrow geometry is incorrect.");
+                Require(new[] { "ralt", "rmet", "rctl" }.All(name => slots[name].Key.Width == 1),
+                    "ABNT2 75% right modifiers must be one unit wide.");
+            }
+            else
+            {
+                foreach (string name in new[] { "esc", "f1", "f4", "f5", "f8", "f9", "f12", "prnt", "slck", "pause", "ins", "up" })
+                    Require(slots[name].Key.Left == desktop[name].Key.Left, $"{preset} displaced {name} from its TKL column.");
+                for (int row = 1; row < 6; row++)
+                {
+                    var spans = rows[row].Keys.Where(key => key.Left < 15).Select(key => (key.Left, End: key.Left + key.Width)).ToList();
+                    if (row == 3) spans.Add((enter.Left + enter.LowerInset, enter.Left + enter.Width));
+                    var ordered = spans.OrderBy(span => span.Left).ToArray();
+                    Require(ordered[0].Left == 0 && ordered[^1].End == 15 &&
+                        ordered.Zip(ordered.Skip(1), (a, b) => a.End == b.Left).All(x => x),
+                        $"{preset} main-block row {row} has a gap or overlap.");
+                }
+            }
         }
 
+        CheckSplit(compact);
         foreach (string key in new[] { "f2", "F11", "home", "pgup" })
             Require(PhysicalLayout.Infer(IdentityProfile(key).Keys) == LayoutPreset.Tenkeyless, $"Layout inference missed {key}.");
-        foreach (string keys in new[] { "kp0 f2", "nlck nubs", "Numpad9" })
+        foreach (string keys in new[] { "kp0 f2", "Numpad9" })
             Require(PhysicalLayout.Infer(IdentityProfile(keys).Keys) == LayoutPreset.FullSize, $"Layout inference missed {keys}.");
+        Require(PhysicalLayout.Infer(IdentityProfile("nlck nubs").Keys) == LayoutPreset.Abnt2FullSize,
+            "Layout inference missed an ABNT2 profile with a numpad.");
         Require(PhysicalLayout.Infer(IdentityProfile("nubs f2").Keys) == LayoutPreset.Iso, "Layout inference lost ISO detection.");
         Require(PhysicalLayout.Infer(compact.Keys) == LayoutPreset.Ansi60, "The default profile no longer uses the 60% view.");
-        Console.WriteLine("ANSI preset geometry, source coverage, and layout inference passed.");
+        Console.WriteLine("ANSI, ABNT2, and split preset geometry, source coverage, and layout inference passed.");
+    }
+
+    private static void CheckSplit(Keymap compact)
+    {
+        var rows = PhysicalLayout.Arrange(compact.Keys, LayoutPreset.Split);
+        string[] expectedLeft = ["grv 1 2 3 4 5 6", "tab q w e r t y", "caps a s d f g h", "lsft z x c v b nubs", "lctl lmet lalt spc ralt"];
+        string[] expectedRight = ["7 8 9 0 - = bspc", "u i o p [ ] bksl", "j k l ; ' ret", "n m , . / rsft", "spc ralt rmet menu rctl"];
+        Require(rows.Count == 5, "The split preset must have five regular rows.");
+        for (int row = 0; row < rows.Count; row++)
+        {
+            var keys = rows[row].Keys;
+            foreach (var (part, names, start, end) in new[]
+            {
+                (keys.Where(key => key.Left < 8), expectedLeft[row], 0, 7),
+                (keys.Where(key => key.Left >= 8), expectedRight[row], 8, 15)
+            })
+            {
+                var half = part.ToArray();
+                Require(string.Join(' ', half.Select(key => key.KeyName)) == names && half[0].Left == start &&
+                    half[^1].Left + half[^1].Width == end &&
+                    half.Zip(half.Skip(1)).All(pair => pair.First.Left + pair.First.Width == pair.Second.Left),
+                    $"Split row {row} does not fill its {start}–{end} half.");
+            }
+        }
+        var thumbs = rows[^1].Keys;
+        foreach (string name in new[] { "spc", "ralt" })
+        {
+            var copies = thumbs.Where(key => key.KeyName == name).ToArray();
+            Require(copies.Length == 2 && copies[0].Width == 2 && copies[0].Index >= 0 && copies[0].Index == copies[1].Index,
+                $"Split thumb copies of {name} do not share a source binding.");
+        }
     }
 
     private static Keymap Without(Keymap document, string excluded)
@@ -92,14 +154,23 @@ internal static partial class Program
         var placements = rows.SelectMany((group, row) => group.Keys.Select(key => (Key: key, Row: row))).ToArray();
         Require(rows.Count == height && rows.All(row => !row.IsCustom) && placements.Length == count
             && placements.Max(p => p.Key.Left + p.Key.Width) == width, $"{preset} did not fit the expected physical layout.");
-        foreach (var (key, row) in placements)
+        var regions = placements.SelectMany(p => HitRegions(p.Key, p.Row)).ToArray();
+        for (int i = 0; i < regions.Length; i++)
         {
-            bool overlaps = placements.Any(other => !ReferenceEquals(other.Key, key)
-                && row < other.Row + other.Key.RowSpan && row + key.RowSpan > other.Row
-                && key.Left < other.Key.Left + other.Key.Width && key.Left + key.Width > other.Key.Left);
-            Require(!overlaps && row + key.RowSpan <= rows.Count, $"{preset} misplaces {key.KeyName}.");
+            var region = regions[i];
+            bool overlaps = regions.Take(i).Any(other => region.Top < other.Bottom && region.Bottom > other.Top &&
+                region.Left < other.Right && region.Right > other.Left);
+            Require(!overlaps && region.Bottom <= rows.Count, $"{preset} misplaces {region.Name}.");
         }
 
         return placements.ToDictionary(p => p.Key.Index < 0 ? p.Key.KeyName : document.Keys[p.Key.Index].Name);
+    }
+
+    private static IEnumerable<(string Name, double Left, double Right, double Top, double Bottom)> HitRegions(PlacedKey key, int row)
+    {
+        double top = row + key.Top;
+        double right = key.Left + key.Width;
+        yield return (key.KeyName, key.Left, right, top, top + (key.LowerInset == 0 ? key.Height : 1));
+        if (key.LowerInset > 0) yield return (key.KeyName, key.Left + key.LowerInset, right, top + 1, top + key.Height);
     }
 }
