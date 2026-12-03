@@ -38,7 +38,7 @@ Open **Settings** and choose **Profile Settings…** to edit the profile's globa
 
 Use **Kanata default** to remove an explicit value and let the installed engine choose its default. Options such as input device lists show an example in their native syntax. **Apply** keeps the changes in the editor, and **Cancel** discards the draft. **Save**, **Export**, and **Run** check the result against the selected Kanata build. Platform and backend requirements appear next to the relevant options. [Kanata profile options](https://github.com/jtroo/kanata/blob/v1.12.0/docs/config.adoc#defcfg-options)
 
-**Edit profile source…** opens the current draft as native `.kbd` text. Use it to define sequences and virtual keys, add includes, or edit newer directives. **Use edits** returns the source to the settings draft. The visual editor requires a main-file `defsrc` and a positional `deflayer`. [Kanata configuration guide](https://jtroo.github.io/config.html)
+**Source** in the toolbar opens the current draft as native `.kbd` text with line numbers. **Validate** checks the draft with the selected Kanata executable; **Use edits** checks it again before applying it to the visual editor. Relative includes resolve beside the opened profile. **Edit profile source…** in Profile Settings opens the settings draft in the same editor. Use it to define sequences and virtual keys, add includes, or edit newer directives. **Use edits** returns the source to the settings draft. The visual editor requires a main-file `defsrc` and a positional `deflayer`. [Kanata configuration guide](https://jtroo.github.io/config.html)
 
 ### Windows AltGr
 

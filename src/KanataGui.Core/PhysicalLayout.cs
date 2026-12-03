@@ -7,6 +7,7 @@ public sealed record PlacedKey(int Index, double Left, double Width)
 {
     public int RowSpan { get; init; } = 1;
     public string KeyName { get; init; } = "";
+    public bool IsIsoEnter { get; init; }
 }
 public sealed record PhysicalRow(IReadOnlyList<PlacedKey> Keys, bool IsCustom = false);
 
@@ -85,8 +86,10 @@ public static class PhysicalLayout
         var byName = indexed.ToLookup(i => keys[i].Name, StringComparer.OrdinalIgnoreCase);
         string[] rows = preset switch
         {
-            LayoutPreset.Iso => [Ansi[0], "tab q w e r t y u i o p [ ]", "caps a s d f g h j k l ; ' bksl ret",
-                "lsft:1.25 102d|nubs|IntlBackslash z x c v b n m , . / ro rsft", Ansi[4]],
+            LayoutPreset.Iso => [$"esc|Escape {FunctionKeys} {PrintScreen} slck|scrlck|ScrollLock pause|break|brk",
+                Ansi[0], "tab q w e r t y u i o p [ ] ret:1.5:2",
+                "caps a s d f g h j k l ; ' bksl:1",
+                "lsft:1.25 nubs|102d|IntlBackslash z x c v b n m , . / ro rsft:1.75", Ansi[4]],
             LayoutPreset.Ansi75 => ThinkPad,
             LayoutPreset.Tenkeyless => Tkl,
             LayoutPreset.FullSize => FullSize,
@@ -112,10 +115,10 @@ public static class PhysicalLayout
                 double width = parts.Length > 1 ? double.Parse(parts[1], CultureInfo.InvariantCulture) : Keymap.KeyWidth(alternatives[0]);
                 int rowSpan = parts.Length > 2 ? int.Parse(parts[2], CultureInfo.InvariantCulture) : 1;
                 int index = alternatives.SelectMany(n => byName[n]).FirstOrDefault(i => !used.Contains(i), -1);
-                if (index >= 0 || preset is LayoutPreset.Ansi75 or LayoutPreset.Tenkeyless or LayoutPreset.FullSize)
+                if (index >= 0 || preset is LayoutPreset.Ansi75 or LayoutPreset.Tenkeyless or LayoutPreset.FullSize or LayoutPreset.Iso)
                 {
                     if (index >= 0) used.Add(index);
-                    row.Add(new(index, left, width) { RowSpan = rowSpan, KeyName = index >= 0 ? keys[index].Name : alternatives[0] });
+                    row.Add(new(index, left, width) { RowSpan = rowSpan, KeyName = index >= 0 ? keys[index].Name : alternatives[0], IsIsoEnter = preset == LayoutPreset.Iso && alternatives[0] == "ret" });
                     occupiedThrough = Math.Max(occupiedThrough, rowIndex + rowSpan - 1);
                 }
                 left += width;

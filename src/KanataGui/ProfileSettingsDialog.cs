@@ -35,9 +35,16 @@ internal sealed class ProfileSettingsDialog : StudioDialog
     };
     public Keymap Document { get; private set; }
 
-    public ProfileSettingsDialog(Keymap document)
+    private readonly string? _executable;
+    private readonly string? _profilePath;
+    private readonly IKanataRuntimeService? _runtime;
+
+    public ProfileSettingsDialog(Keymap document, string? executable = null, string? profilePath = null, IKanataRuntimeService? runtime = null)
     {
         _source = Document = document;
+        _executable = executable;
+        _profilePath = profilePath;
+        _runtime = runtime;
         _options = document.ConfigOptions();
         Title = "Profile Settings";
         Width = 800;
@@ -290,7 +297,7 @@ internal sealed class ProfileSettingsDialog : StudioDialog
     private async Task EditSourceAsync()
     {
         if (!TryBuildDraft(out var draft)) return;
-        var dialog = new NativeProfileDialog(draft);
+        var dialog = new NativeProfileDialog(draft, _executable, _profilePath, _runtime);
         if (!await dialog.ShowDialog<bool>(this)) return;
         _source = dialog.Document;
         _options = _source.ConfigOptions();

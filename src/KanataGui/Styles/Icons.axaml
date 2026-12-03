@@ -19,4 +19,5 @@
     <StreamGeometry x:Key="IconAliases">M2 2H7L14 9L9 14L2 7Z M5 4A1 1 0 1 0 5 6A1 1 0 1 0 5 4Z</StreamGeometry>
     <StreamGeometry x:Key="IconChevronUp">M2.5 10.5L8 5L13.5 10.5L12.5 11.5L8 7L3.5 11.5Z</StreamGeometry>
     <StreamGeometry x:Key="IconChevronDown">M2.5 5.5L8 11L13.5 5.5L12.5 4.5L8 9L3.5 4.5Z</StreamGeometry>
+    <StreamGeometry x:Key="IconSource">M5 3L1 8L5 13L6 12L3 8L6 4Z M11 3L15 8L11 13L10 12L13 8L10 4Z M9 2L6 14H7.5L10.5 2Z</StreamGeometry>
 </ResourceDictionary>

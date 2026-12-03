@@ -160,7 +160,7 @@ public partial class MainWindow : Window
                 custom = true;
             }
             int row = Keyboard.RowDefinitions.Count;
-            double height = row == 0 && layout.Preset is LayoutPreset.Ansi75 ? rowHeight * 1.25 :
+            double height = row == 0 && layout.Preset is LayoutPreset.Ansi75 or LayoutPreset.Iso ? rowHeight * 1.25 :
                 row == 0 && layout.Preset is LayoutPreset.Tenkeyless or LayoutPreset.FullSize ? rowHeight * 1.5 : rowHeight;
             Keyboard.RowDefinitions.Add(new RowDefinition(height, GridUnitType.Pixel));
             foreach (var placement in group.Keys)
@@ -194,6 +194,27 @@ public partial class MainWindow : Window
                     Width = placement.Width * unit - 4, Height = placement.RowSpan * rowHeight - 4, Tag = index,
                     HorizontalAlignment = HorizontalAlignment.Left,
                     Margin = new Thickness(2 + placement.Left * unit, 2, 2, 2) };
+                if (placement.IsIsoEnter)
+                {
+                    // The lower quarter-unit cutout leaves room for the ISO backslash key.
+                    double w = placement.Width * unit - 4;
+                    double h = placement.RowSpan * rowHeight - 4;
+                    double notch = unit * 0.25;
+                    var shape = new Avalonia.Controls.Shapes.Path
+                    {
+                        Data = Geometry.Parse(FormattableString.Invariant($"M 1,1 L {w - 1},1 L {w - 1},{h - 1} L {notch},{h - 1} L {notch},{rowHeight} L 1,{rowHeight} Z")),
+                        Fill = Ink("Cap"), Stroke = new SolidColorBrush(Color.Parse("#49494C")), StrokeThickness = 1,
+                        IsHitTestVisible = false
+                    };
+                    button.Content = null;
+                    var overlay = new Grid();
+                    overlay.Children.Add(shape);
+                    overlay.Children.Add(grid);
+                    button.Content = overlay;
+                    button.Padding = new Thickness(0);
+                    button.Background = Brushes.Transparent;
+                    button.BorderThickness = new Thickness(0);
+                }
                 Grid.SetRow(button, row);
                 Grid.SetRowSpan(button, placement.RowSpan);
                 ToolTip.SetTip(button, $"{source} → {binding}");
@@ -373,7 +394,7 @@ public partial class MainWindow : Window
 
     private async void EditProfileSettings(object? sender, RoutedEventArgs e)
     {
-        var dialog = new ProfileSettingsDialog(_document);
+        var dialog = new ProfileSettingsDialog(_document, _engine, _path, _runtime);
         if (await dialog.ShowDialog<bool>(this) != true || ReferenceEquals(_document, dialog.Document)) return;
         string? selectedLayer = Layers.SelectedItem as string;
         bool sourceChanged = !_document.Keys.SequenceEqual(dialog.Document.Keys);
@@ -390,6 +411,22 @@ public partial class MainWindow : Window
         RefreshInspector();
         RefreshState();
         Status.Text = "Updated profile settings.";
+    }
+
+    private async void EditSource(object? sender, RoutedEventArgs e)
+    {
+        var dialog = new NativeProfileDialog(_document, _engine, _path, _runtime);
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        string? selectedLayer = Layers.SelectedItem as string;
+        bool sourceChanged = !_document.Keys.SequenceEqual(dialog.Document.Keys);
+        _document = dialog.Document;
+        if (sourceChanged) { _selectedKey = null; SelectInferredPreset(); }
+        Layers.ItemsSource = _document.LayerNames;
+        Layers.SelectedIndex = Math.Max(0, _document.LayerNames.ToList().IndexOf(selectedLayer ?? ""));
+        DrawKeyboard();
+        RefreshInspector();
+        RefreshState();
+        Status.Text = "Updated profile source.";
     }
 
     private void ApplyBindingEdits(Keymap edited)

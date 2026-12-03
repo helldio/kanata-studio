@@ -54,6 +54,22 @@ internal static partial class Program
         Require(added.Keys[^1].Name == "f1" && added.Binding(0, added.Keys.Count - 1) == "_"
             && added.Binding(1, added.Keys.Count - 1) == "_", "Adding a source key did not extend all layers.");
 
+        var isoRows = PhysicalLayout.Arrange(compact.Keys, LayoutPreset.Iso);
+        Require(isoRows.Count == 6 && isoRows[0].Keys.Select(key => key.KeyName).Take(13)
+            .SequenceEqual(new[] { "esc" }.Concat(Enumerable.Range(1, 12).Select(n => $"f{n}"))), "ISO function row is incomplete.");
+        var enter = isoRows[2].Keys.Single(key => key.IsIsoEnter);
+        Require(enter.Left == 13.5 && enter.Width == 1.5 && enter.RowSpan == 2, "ISO Enter geometry is incorrect.");
+        Require(isoRows[4].Keys.Any(key => key.KeyName == "nubs") && isoRows[4].Keys.Any(key => key.KeyName == "ro"),
+            "ISO extra keys are missing.");
+        for (int row = 1; row < 6; row++)
+        {
+            var spans = isoRows[row].Keys.Select(key => (key.Left, End: key.Left + key.Width)).ToList();
+            if (row == 3) spans.Add((13.75, 15));
+            var ordered = spans.OrderBy(span => span.Left).ToArray();
+            Require(ordered[0].Left == 0 && ordered[^1].End == 15 &&
+                ordered.Zip(ordered.Skip(1), (a, b) => a.End == b.Left).All(x => x), $"ISO row {row} has a gap or overlap.");
+        }
+
         foreach (string key in new[] { "f2", "F11", "home", "pgup" })
             Require(PhysicalLayout.Infer(IdentityProfile(key).Keys) == LayoutPreset.Tenkeyless, $"Layout inference missed {key}.");
         foreach (string keys in new[] { "kp0 f2", "nlck nubs", "Numpad9" })

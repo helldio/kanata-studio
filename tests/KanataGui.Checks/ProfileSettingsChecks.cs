@@ -112,6 +112,7 @@ internal static partial class Program
             .Replace("(deflayer base a b)", "(deflayer base a b f24)")
             + "(defvirtualkeys flash esc)\r\n";
         Click(Children<Button>(sourceDialog).Single(button => Equals(button.Content, "Use edits")));
+        PumpUntil(() => !dialog.OwnedWindows.Contains(sourceDialog));
         Require(window.OwnedWindows.Contains(dialog) && !window.Title!.Contains('*'), "Native edits escaped the settings draft.");
         Click(apply);
         Require(window.Title!.Contains('*') &&
@@ -123,6 +124,25 @@ internal static partial class Program
             saved.ConfigOptions()["log-layer-changes"] == "\"TRUE\"" &&
             saved.ConfigOptions()["sequence-timeout"] == "750" &&
             saved.Text.Contains("(defvirtualkeys flash esc)"), "Save changed untouched settings or lost the draft.");
+        File.WriteAllText(Path.Combine(folder, "source-include.kbd"), "(defalias included C-c)");
+        var original = Keymap.Parse(";; preserve this comment\r\n#| raw block |#\r\n(include source-include.kbd)\r\n(defsrc a)\r\n(deflayer base @included)\r\n");
+        window.ShowDocument(original, path);
+        Click(window.FindControl<Button>("SourceButton")!);
+        var direct = window.OwnedWindows.OfType<NativeProfileDialog>().Single();
+        var raw = Children<TextBox>(direct).Single(box => box.Name == "NativeProfileSource");
+        var message = Children<TextBlock>(direct).Single(block => block.Name == "SourceDiagnostics");
+        raw.Text = original.Text.Replace("@included)", "not-a-kanata-action)");
+        Click(Children<Button>(direct).Single(button => button.Name == "ApplySource"));
+        PumpUntil(() => message.Text?.Contains("Unknown key/action") == true);
+        Require(window.OwnedWindows.Contains(direct) && !window.Title!.Contains('*'),
+            "Invalid source was applied or the parser diagnostic was lost.");
+        raw.Text = original.Text.Replace("(deflayer base @included)", "(deflayer base a)");
+        string expected = raw.Text;
+        Click(Children<Button>(direct).Single(button => button.Name == "ApplySource"));
+        PumpUntil(() => !window.OwnedWindows.Contains(direct));
+        Require(window.Title!.Contains('*') && direct.Document.Text == expected && direct.Document.Text.Contains("#| raw block |#"),
+            "Validated source did not preserve comments or apply the edit.");
+        Require(!Directory.EnumerateFiles(folder, ".kanata-source-*.kbd").Any(), "Source validation left a temporary profile.");
         Console.WriteLine("Settings search, validation, cancellation, native source, and Save passed.");
     }
 }

@@ -41,7 +41,7 @@ public sealed class MainWindowScreenshotTests
 
         var toolbar = Control<WrapPanel>(window, "Toolbar");
         var toolbarButtons = toolbar.GetVisualDescendants().OfType<Button>().ToArray();
-        Assert.Equal(8, toolbarButtons.Length);
+        Assert.Equal(9, toolbarButtons.Length);
         Assert.All(toolbarButtons.Concat(palette), button =>
         {
             var icon = Assert.Single(button.GetVisualDescendants().OfType<PathIcon>());
@@ -192,6 +192,21 @@ public sealed class MainWindowScreenshotTests
         AssertKeyboardFits(window, keys);
         PointerClick(window, numpadEnter);
         Assert.Equal("base / kprt    →    kprt", Control<TextBlock>(window, "SelectedBinding").Text);
+    }
+
+    [AvaloniaFact]
+    public void SourceEditorOpensFromToolbar()
+    {
+        using var studio = new StudioWindow();
+        PointerClick(studio.Window, Control<Button>(studio.Window, "SourceButton"));
+        var dialog = Assert.Single(studio.Window.OwnedWindows.OfType<NativeProfileDialog>());
+        try
+        {
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBox>(), box => box.Name == "NativeProfileSource");
+            Assert.Contains(dialog.GetVisualDescendants().OfType<Button>(), button => button.Name == "ValidateSource");
+            ScreenshotHelper.Capture(dialog, "23-source-editor.png");
+        }
+        finally { dialog.Close(); }
     }
 
     [AvaloniaFact]
