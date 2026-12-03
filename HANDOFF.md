@@ -1,5 +1,10 @@
 # Kanata Studio development handoff
 
+## v0.1.0 baseline checkpoint
+
+The repository has an existing milestone history on main through e56c305. The working tree was clean before this checkpoint; HANDOFF_2.md was absent. The current Windows solution test run passed 240 synthetic tests, 45 headless tests, and the console checks with no compiler warnings or errors. Kanata's expected invalid-document checks emitted diagnostics, and some valid fixtures emitted configuration warnings. Build outputs remain ignored.
+
+
 ## JSON physical layout checkpoint
 
 Studio loads ten built-in layouts from JSON, including the new ANSI 65% preset and the existing ThinkPad ABNT. The same files are copied to the output directory and embedded in Core. The migration matched 782 positions from the original projector, including the ANSI 60% alternate row. ABNT2 caps have printed legends, and ISO Enter, shared Space, and ThinkPad passive hardware retain their geometry.
