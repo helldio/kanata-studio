@@ -229,6 +229,7 @@ public sealed class MainWindowScreenshotTests
             if (preset != "Split / Ortho Grid") AssertFunctionRow(keyboard);
             foreach (var unmapped in keyboard.Children.OfType<Button>().Where(button => Equals(button.Tag, -1)))
             {
+                Assert.Equal(0.45, unmapped.Opacity);
                 string nameOnly = AutomationProperties.GetName(unmapped)!.Split(" → ")[0];
                 Assert.Equal(nameOnly, Assert.Single(unmapped.GetVisualDescendants().OfType<TextBlock>()).Text);
                 Assert.InRange(Assert.IsAssignableFrom<IBrush>(unmapped.Background).Opacity, 0.01, 0.99);
@@ -295,7 +296,7 @@ public sealed class MainWindowScreenshotTests
         var window = studio.Window;
         SelectPreset(window, "Split / Ortho Grid");
         var keyboard = Control<Grid>(window, "Keyboard");
-        var innerColumn = new[] { "7", "u", "j", "n" }.Select(name => Keycaps(keyboard, name).Single()).ToArray();
+        var innerColumn = new[] { "6", "y", "h", "n" }.Select(name => Keycaps(keyboard, name).Single()).ToArray();
         var spaces = Keycaps(keyboard, "spc").OrderBy(button => button.Bounds.Left).ToArray();
         Assert.Equal(2, spaces.Length);
         Assert.Equal(spaces[0].Tag, spaces[1].Tag);

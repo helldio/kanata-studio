@@ -196,6 +196,7 @@ public partial class MainWindow : Window
                 var button = new Button { Classes = { "keycap" }, Content = grid, Tag = index, Padding = new Thickness(5, 4) };
                 if (unmapped)
                 {
+                    button.Opacity = 0.45;
                     button.Background = Ink("UnmappedCap");
                     button.BorderBrush = Ink("Line");
                 }

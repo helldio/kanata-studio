@@ -36,11 +36,11 @@ public static class PhysicalLayout
     ];
     private static readonly string[] Split =
     [
-        "grv 1 2 3 4 5 6 @8 7 8 9 0 - = bspc:1",
-        "tab:1 q w e r t y @8 u i o p [ ] bksl:1",
-        "caps:1 a s d f g h @8 j k l ; ' ret:2",
-        "lsft:1 z x c v b nubs|102d|IntlBackslash @8 n m , . / rsft:2",
-        $"lctl:1 lmet:1 lalt:1 spc:2 {RightAlt}:2 @8 spc:2 {RightAlt} rmet menu rctl"
+        "grv 1 2 3 4 5 @7 6 7 8 9 0 - = bspc:1",
+        "tab:1 q w e r t @7 y u i o p [ ] bksl:1",
+        "caps:1 a s d f g @7 h j k l ; ' ret:2",
+        "lsft:1 z x c v b @7 n m , . / rsft:3",
+        $"lctl:1 lmet:1 lalt:1 spc:3 @7 spc:3 {RightAlt} rmet menu rctl"
     ];
     private const string FunctionKeys = "f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12";
     private const string PrintScreen = "prnt|prtsc|PrintScreen";
@@ -90,13 +90,21 @@ public static class PhysicalLayout
         rows[5] + " @19 kp0|Numpad0:2 kp.|NumpadDecimal"
     ];
     private static readonly string[] FullSize = WithNumpad(Tkl);
-    private static readonly string[] IsoFullSize = WithNumpad(IsoTkl);
+    private static readonly string[] IsoFullSize =
+    [
+        IsoTkl[0],
+        IsoTkl[1] + " @19 nlck|nlk|NumLock kp/|NumpadDivide kp*|NumpadMultiply kp-|NumpadSubtract",
+        IsoTkl[2] + " @19 kp7|Numpad7 kp8|Numpad8 kp9|Numpad9 kp+|NumpadAdd",
+        IsoTkl[3] + " @19 kp4|Numpad4 kp5|Numpad5 kp6|Numpad6 kp.|NumpadDecimal",
+        IsoTkl[4] + " @19 kp1|Numpad1 kp2|Numpad2 kp3|Numpad3 kprt|NumpadEnter:1:2",
+        IsoTkl[5] + " @19 kp0|Numpad0:2 kp,"
+    ];
 
     public static LayoutPreset Infer(IReadOnlyList<SourceKey> keys)
     {
         var names = keys.Select(key => key.Name.ToLowerInvariant()).ToArray();
         bool iso = names.Any(name => name is "102d" or "nubs" or "ro" or "intlbackslash");
-        if (names.Any(name => name is "nlck" or "nlk" or "numlock" or "kp/" or "kp*" or "kp-" or "kp+" or "kp." or "kprt"
+        if (names.Any(name => name is "nlck" or "nlk" or "numlock" or "kp/" or "kp*" or "kp-" or "kp+" or "kp." or "kp," or "kprt"
             || name is ['k', 'p', >= '0' and <= '9'] || name.StartsWith("numpad", StringComparison.Ordinal)))
             return iso ? LayoutPreset.Abnt2FullSize : LayoutPreset.FullSize;
         if (iso) return LayoutPreset.Iso;
@@ -147,7 +155,7 @@ public static class PhysicalLayout
                 double top = parts.Length > 3 ? double.Parse(parts[3], CultureInfo.InvariantCulture) : 0;
                 var matches = alternatives.SelectMany(n => byName[n]);
                 int index = matches.FirstOrDefault(i => !used.Contains(i), -1);
-                // Both split thumb clusters expose Space and Right Alt from the same defsrc.
+                // Both split thumb clusters expose Space from the same defsrc.
                 if (index < 0 && preset == LayoutPreset.Split) index = matches.FirstOrDefault(-1);
                 if (index >= 0) used.Add(index);
                 row.Add(new(index, left, width)

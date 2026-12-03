@@ -60,7 +60,7 @@ internal static partial class Program
 
         foreach (var (preset, count, width) in new[]
         {
-            (LayoutPreset.Iso, 89, 18.5), (LayoutPreset.Abnt2_75, 86, 16.0), (LayoutPreset.Abnt2FullSize, 106, 23.0)
+            (LayoutPreset.Iso, 89, 18.5), (LayoutPreset.Abnt2_75, 86, 16.0), (LayoutPreset.Abnt2FullSize, 107, 23.0)
         })
         {
             var profile = Abnt2Profile(preset);
@@ -73,6 +73,16 @@ internal static partial class Program
                 && slots["nubs"].Key.Width == 1 && slots["ro"].Key.Width == 1, $"{preset} ISO main block sizes are incorrect.");
             Require(rows[0].Keys.All(key => key.Height == 1) && rows[0].Keys.Select(key => key.KeyName).Take(13)
                 .SequenceEqual(new[] { "esc" }.Concat(Enumerable.Range(1, 12).Select(n => $"f{n}"))), $"{preset} function row is incomplete.");
+            Require(enter.Left + enter.Width == 15 && enter.Width - enter.LowerInset == 1.25 &&
+                slots["rsft"].Key.Left == 13.25 && slots["rsft"].Key.Left + slots["rsft"].Key.Width == 15,
+                $"{preset} Enter or Right Shift does not end at column 15.");
+            if (preset == LayoutPreset.Abnt2FullSize)
+            {
+                Require(slots["kp+"].Key.Height == 1 && slots["kp."].Row == 3 && slots["kp,"].Row == 5 &&
+                    slots["kp,"].Key.Left == 21 && slots["kprt"].Key.Height == 2 &&
+                    new[] { "kp-", "kp+", "kp.", "kprt" }.All(name => slots[name].Key.Left == 22),
+                    "The ABNT2 numpad must have four right-column keys and a bottom decimal comma.");
+            }
             if (preset == LayoutPreset.Abnt2_75)
             {
                 Require(new[] { "home", "pgup", "pgdn", "end" }.Select(name => slots[name].Row).SequenceEqual([1, 2, 3, 4]) &&
@@ -113,16 +123,16 @@ internal static partial class Program
     private static void CheckSplit(Keymap compact)
     {
         var rows = PhysicalLayout.Arrange(compact.Keys, LayoutPreset.Split);
-        string[] expectedLeft = ["grv 1 2 3 4 5 6", "tab q w e r t y", "caps a s d f g h", "lsft z x c v b nubs", "lctl lmet lalt spc ralt"];
-        string[] expectedRight = ["7 8 9 0 - = bspc", "u i o p [ ] bksl", "j k l ; ' ret", "n m , . / rsft", "spc ralt rmet menu rctl"];
+        string[] expectedLeft = ["grv 1 2 3 4 5", "tab q w e r t", "caps a s d f g", "lsft z x c v b", "lctl lmet lalt spc"];
+        string[] expectedRight = ["6 7 8 9 0 - = bspc", "y u i o p [ ] bksl", "h j k l ; ' ret", "n m , . / rsft", "spc ralt rmet menu rctl"];
         Require(rows.Count == 5, "The split preset must have five regular rows.");
         for (int row = 0; row < rows.Count; row++)
         {
             var keys = rows[row].Keys;
             foreach (var (part, names, start, end) in new[]
             {
-                (keys.Where(key => key.Left < 8), expectedLeft[row], 0, 7),
-                (keys.Where(key => key.Left >= 8), expectedRight[row], 8, 15)
+                (keys.Where(key => key.Left < 7), expectedLeft[row], 0, 6),
+                (keys.Where(key => key.Left >= 7), expectedRight[row], 7, 15)
             })
             {
                 var half = part.ToArray();
@@ -133,10 +143,10 @@ internal static partial class Program
             }
         }
         var thumbs = rows[^1].Keys;
-        foreach (string name in new[] { "spc", "ralt" })
+        foreach (string name in new[] { "spc" })
         {
             var copies = thumbs.Where(key => key.KeyName == name).ToArray();
-            Require(copies.Length == 2 && copies[0].Width == 2 && copies[0].Index >= 0 && copies[0].Index == copies[1].Index,
+            Require(copies.Length == 2 && copies[0].Width == 3 && copies[1].Width == 3 && copies[0].Index >= 0 && copies[0].Index == copies[1].Index,
                 $"Split thumb copies of {name} do not share a source binding.");
         }
     }

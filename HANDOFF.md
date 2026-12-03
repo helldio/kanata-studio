@@ -1,5 +1,11 @@
 # Kanata Studio development handoff
 
+## Final keyboard layout checkpoint
+
+The split projection now fills X=0..6 and X=7..15, with 5/T/G/B on the left, 6/Y/H/N on the right, two shared 3u Space keys, and no center nubs filler. ABNT2 Full-size has 107 physical keys: separate one-row kp+ and kp. keys, a two-row kprt, and bottom kp,. The existing ISO Enter lower stem is 1.25u and Right Shift is 1.75u; regression checks confirm their right edges at X=15 for all three ABNT2 presets. Unmapped physical caps render at 0.45 opacity and remain clickable.
+
+The solution build passed with zero warnings or errors. `dotnet test KanataGui.slnx` passed 171 synthetic/preservation tests and 39 headless tests, plus the console harness. A separate `dotnet run --project tests/KanataGui.Checks` passed the updated geometry assertions and installed Kanata parser checks (valid relative-include profiles exit 0; invalid documents exit 1). Regenerated screenshots 07, 08, 29, and 30 and minimum split/full-size views were inspected directly for alignment, labels, and overlap.
+
 ## Automated verification checkpoint
 
 The native preservation checks validate workstation and editing profiles with Kanata 1.12.0 on Windows. The fixtures cover advanced directives, template-generated settings and aliases, CRLF with a UTF-8 BOM, and an unterminated final comment line. The tests compare saved bytes against the expected single-binding edit. The first in-session overwrite creates a sibling `.kbd.bak`. Rejected validation and stale saves preserve an existing backup. Concurrent saves with an outdated baseline report a conflict.
