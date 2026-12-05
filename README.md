@@ -16,6 +16,23 @@ winget uninstall --id helldio.KanataStudio --exact
 
 To build a new installer and prepare its catalog submission, follow the [Windows release guide](docs/WINDOWS-RELEASE.md).
 
+## Linux packages
+
+Build recipes are available for AppImage, local Flatpak bundles, and the
+`kanata-studio-git` AUR package. AppImage and Flatpak bundle .NET; the AUR recipe
+uses the system .NET runtime. Install Kanata separately. These recipes have not
+been submitted to a package catalog. Flatpak has additional engine and login
+limitations described in the [Linux packaging guide](docs/LINUX-RELEASE.md).
+
+```sh
+./packaging/linux/build.sh appimage x64
+./packaging/linux/build.sh flatpak x64
+# On Arch Linux, copy packaging/aur/PKGBUILD to a build directory and run makepkg -s.
+```
+
+The guide lists prerequisites, ARM64 builds, artifact locations, sandbox
+permissions, and release acceptance checks.
+
 ## Build and run
 
 Install the .NET 10 SDK and a Kanata TTY executable for your operating system. On Linux, use an X11 session or a Wayland session with XWayland enabled. Avalonia 11 uses the X11 backend in both cases. Debian-based systems need `libx11-6`, `libice6`, `libsm6`, and `libfontconfig1`. [Avalonia Linux guide](https://docs.avaloniaui.net/docs/platform-specific-guides/linux) · [Kanata releases](https://github.com/jtroo/kanata/releases)

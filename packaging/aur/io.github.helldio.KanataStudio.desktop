@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kanata Studio
+Comment=Edit native Kanata keyboard profiles
+Exec=kanata-studio
+Icon=io.github.helldio.KanataStudio
+Terminal=false
+Categories=Utility;
+Keywords=keyboard;keymap;kanata;
+StartupWMClass=KanataGui

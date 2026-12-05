@@ -1,5 +1,48 @@
 # Kanata Studio development handoff
 
+## Linux packaging checkpoint
+
+Linux release preparation now lives under `packaging/linux`, `packaging/flatpak`,
+and `packaging/aur`. The shared desktop entry and AppStream metadata use
+`io.github.helldio.KanataStudio`. The shell builder publishes a self-contained,
+untrimmed .NET app with license notices, then produces an AppDir, AppImage, or
+local Flatpak bundle. The AUR `kanata-studio-git` recipe builds from main and uses
+the system .NET 10 runtime. See [Linux packaging](LINUX-RELEASE.md) for commands,
+prerequisites, sandbox limits, and acceptance checks. No catalog submission or
+remote Git write was performed.
+
+On Linux x64, temporary SDK 10.0.404 built the solution with zero warnings and
+errors. Kanata 1.12.0 TTY passed the console harness, including valid profiles
+(exit 0), invalid actions and missing destination-relative includes (exit 1), and
+paths containing spaces. All 240 synthetic tests passed. Desktop-file validation,
+AppStream validation, shell syntax, and manifest JSON validation passed.
+
+appimagetool continuous git 11d54c9 produced a roughly 40 MB AppImage without
+warnings after normalizing restored file permissions. The tool's downloaded
+AppImage SHA-256 was
+`e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03`.
+flatpak-builder 1.4.12 with Freedesktop 25.08 produced a roughly 32 MB local bundle.
+The AUR prepare/build/package functions restored, published, and staged the native
+installation successfully from a temporary source snapshot; makepkg generated
+`.SRCINFO`. A clean-chroot makepkg/namcap run is still required before submission.
+Generated packages remain ignored under `artifacts/linux/0.2.1/x64/`.
+
+The full `dotnet test KanataGui.slnx` command exits 1 on this host: 45 of 46
+headless tests pass, but `LayerAndProfileDialogs` reports that `NativeProfileSource`
+(height 565) exceeds its scroll presenter (height 553). The same failure was
+reproduced from the original committed source in a temporary directory. No UI or
+test code was changed for packaging. The console harness passes separately and
+through the solution test command with the temporary SDK's `DOTNET_ROOT` set.
+
+No graphical display was available for installed-package launch checks. ARM64,
+older-distribution AppImage compatibility, clean-desktop installation/upgrade,
+physical remapping, and next-login behavior remain manual acceptance targets.
+Flatpak currently supports editing and validation with a compatible user-supplied
+engine in the home directory. Run needs an explicit device override and host Unix
+permissions; the existing login dialog cannot configure host startup from the
+sandbox. The local bundle is not a source-build Flathub submission and must not be
+presented as having native integration parity.
+
 ## Windows release checkpoint
 
 The repository builds a per-user Windows x64 Inno Setup installer and versioned manifests for `helldio.KanataStudio`. The build packages the .NET runtime and third-party notices. The WinGet manifest uses the stable uninstall identity and hashes the generated installer. The Git version resolver now uses the `0.1.0` baseline on the current first-parent history. See the [Windows release guide](WINDOWS-RELEASE.md) for candidate generation and submission.
