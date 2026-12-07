@@ -23,7 +23,9 @@ public sealed partial class DialogFlowTests
         var document = Keymap.Parse(Source);
         var dialog = new BindingDialog(document, 1, 1);
         var outcome = host.Show(dialog);
-        dialog.FindControl<Expander>("NativeEditor")!.IsExpanded = true;
+        var expression = Assert.Single(Visible<TextBox>(dialog));
+        Assert.False(expression.IsReadOnly);
+        Assert.Equal("Kanata expression", Assert.Single(Visible<Expander>(dialog)).Header);
         SetText(dialog.FindControl<TextBox>("ActionBox")!, "(multi");
         Invalid(dialog, "ApplyButton", "Error", "Missing closing parenthesis");
         ScreenshotHelper.Capture(dialog, "25-binding-validation.png");
@@ -37,10 +39,36 @@ public sealed partial class DialogFlowTests
         Preview(picker, "C-S-d");
         Click(picker, Apply(picker));
         await WaitUntil(() => dialog.FindControl<TextBox>("ActionBox")!.Text == "C-S-d");
-        Preview(dialog, "C-S-d");
+        Assert.Equal("C-S-d", expression.Text);
         Click(dialog, Apply(dialog));
         Assert.True(await outcome);
         Assert.Equal(Source.Replace("nav _ _ _ _", "nav _ C-S-d _ _"), dialog.Document.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task BindingExpressionCommitsDirectEditsAndDiscardsCancelledDrafts()
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source);
+        var dialog = new BindingDialog(document, 0, 0);
+        var outcome = host.Show(dialog);
+        var expression = Editable(dialog);
+        Click(dialog, Visible<Button>(dialog).Single(button => Equals(button.Tag, "_")));
+        Assert.Equal("_", expression.Text);
+        const string action = "(tap-hold 175 225\n  esc lctl)";
+        SetText(expression, action);
+        Assert.True(Apply(dialog).IsEnabled);
+        ScreenshotHelper.Capture(dialog, "37-binding-expression.png");
+        Click(dialog, Apply(dialog));
+        Assert.True(await outcome);
+        Assert.Equal(Source.Replace("base a s d f", $"base {action} s d f"), dialog.Document.Text);
+
+        var cancelled = new BindingDialog(dialog.Document, 0, 0);
+        var cancel = host.Show(cancelled);
+        SetText(Editable(cancelled), "C-c");
+        Click(cancelled, Button(cancelled, "Cancel"));
+        Assert.False(await cancel);
+        Assert.Same(dialog.Document, cancelled.Document);
     }
 
     [AvaloniaFact]

@@ -283,7 +283,6 @@ internal static partial class Program
             Dispatcher.UIThread.Post(() =>
             {
                 var dialog = window.OwnedWindows.OfType<BindingDialog>().Single();
-                dialog.FindControl<Expander>("NativeEditor")!.IsExpanded = true;
                 dialog.UpdateLayout();
                 var input = dialog.FindControl<TextBox>("ActionBox")!;
                 input.Text = action;

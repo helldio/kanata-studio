@@ -6,9 +6,10 @@
     <StackPanel Margin="20">
         <TextBlock x:Name="Selection" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <Button x:Name="Choose" Content="_Choose action…" Click="ChooseAction" Margin="0,14,0,5"/>
-        <Expander Header="Kanata preview" IsExpanded="True">
-            <TextBox Text="{Binding Text,ElementName=ActionBox,Mode=OneWay}" FontFamily="monospace" IsReadOnly="True"
-                     TextWrapping="Wrap" MaxHeight="96" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+        <Expander Header="Kanata expression" IsExpanded="True"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <TextBox x:Name="ActionBox" Padding="6" FontFamily="monospace" AcceptsReturn="True"
+                     TextWrapping="Wrap" MinHeight="40" MaxHeight="120" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
         </Expander>
         <WrapPanel Margin="0,8,0,0">
             <Button x:Name="Original" Content="Original key" Click="Preset"/>
@@ -16,10 +17,6 @@
             <Button Content="Transparent" Tag="_" Click="Preset"/>
             <Button Content="No action" Tag="XX" Click="Preset"/>
         </WrapPanel>
-        <Expander x:Name="NativeEditor" Header="Edit native expression" Margin="0,10,0,4">
-            <TextBox x:Name="ActionBox" Padding="6" FontFamily="monospace" AcceptsReturn="True"
-                     TextWrapping="Wrap" MinHeight="40" MaxHeight="120" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-        </Expander>
         <TextBlock x:Name="Error" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,8,0,0"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button x:Name="ApplyButton" Content="_Apply" IsDefault="True" Click="Apply"/>
