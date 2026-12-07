@@ -2,6 +2,20 @@
 
 Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and chords visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](docs/HANDOFF.md)
 
+[![Kanata Studio workspace with an ANSI 75% keyboard, layer controls, action libraries, and Run toolbar](docs/screenshots/workspace.png)](docs/screenshots/workspace.png)
+
+## Explore the editor
+
+Select keys on a physical keyboard, build actions in visual editors, and keep your configuration in Kanata's native `.kbd` format. Click any screenshot for a full-size view.
+
+| Physical keyboard layouts | Tap-hold actions |
+| --- | --- |
+| [![ThinkPad ABNT layout with Brazilian key legends, ISO Enter, and hardware indicators](docs/screenshots/thinkpad-abnt.png)](docs/screenshots/thinkpad-abnt.png) | [![Tap-hold editor with recognition modes, separate timeouts, and tap and hold actions](docs/screenshots/tap-hold.png)](docs/screenshots/tap-hold.png) |
+| Choose from ten built-in layouts or import a custom JSON layout. | Give a key separate tap and hold actions and adjust their timing. |
+| **Profile settings** | **Native source editing** |
+| [![Profile Settings showing the AltGr handling option and settings search](docs/screenshots/profile-settings.png)](docs/screenshots/profile-settings.png) | [![Native Kanata source editor with line numbers, Validate, and Use edits controls](docs/screenshots/native-source.png)](docs/screenshots/native-source.png) |
+| Browse and search Kanata options, including platform-specific settings. | Edit the native profile and validate it with Kanata before applying changes. |
+
 ## Windows installer
 
 The x64 installer targets Windows 10 22H2 and Windows 11. It installs for the current user, adds a **Kanata Studio** Start menu shortcut, and includes the .NET runtime. Install a Kanata TTY executable separately and choose it under **Settings → Select Kanata binary…** if Studio does not find it on `PATH`. [Studio releases](https://github.com/helldio/kanata-studio/releases) · [Kanata releases](https://github.com/jtroo/kanata/releases)
