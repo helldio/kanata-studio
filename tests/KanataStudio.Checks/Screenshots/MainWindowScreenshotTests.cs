@@ -20,11 +20,14 @@ namespace KanataStudio.Screenshots;
 
 public sealed class MainWindowScreenshotTests
 {
-    [AvaloniaFact]
-    public void EscapeClosesTheUnmodifiedMainWindow()
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EscapeClosesTheUnmodifiedMainWindow(bool focusControl)
     {
         using var studio = new StudioWindow();
-        Control<ComboBox>(studio.Window, "Layers").Focus();
+        if (focusControl) Control<ComboBox>(studio.Window, "Layers").Focus();
+        else studio.Window.FocusManager!.ClearFocus();
         studio.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
         Assert.False(studio.Window.IsVisible);

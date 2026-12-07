@@ -51,6 +51,7 @@ public partial class MainWindow : Window
         _engine = engine ?? (OperatingSystem.IsWindows() ? LoginStartup.Companion(registered, gui: false) : registered)
             ?? _runtime.FindExecutable();
         AddHandler(KeyDownEvent, HandleShortcuts, RoutingStrategies.Tunnel);
+        WindowEscape.Attach(this, Close);
         var catalog = _layouts.Load();
         Preset.ItemsSource = catalog.Layouts;
         ShowDocument(_document, null);
@@ -644,7 +645,6 @@ public partial class MainWindow : Window
         if (e.Handled || _busy) return;
         switch (e.Key, e.KeyModifiers)
         {
-            case (Key.Escape, KeyModifiers.None) when OwnedWindows.Count == 0: Close(); break;
             case (Key.N, KeyModifiers.Control): NewProfile(this, e); break;
             case (Key.O, KeyModifiers.Control): OpenProfile(this, e); break;
             case (Key.S, KeyModifiers.Control) when SaveButton.IsEnabled: SaveProfile(this, e); break;

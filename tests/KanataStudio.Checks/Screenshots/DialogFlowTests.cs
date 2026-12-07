@@ -31,24 +31,33 @@ public sealed partial class DialogFlowTests
         Assert.True(binding.IsVisible);
         Assert.Equal("a", Editable(binding).Text);
         Assert.Same(document, binding.Document);
-        Editable(binding).Focus();
         binding.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
         Assert.False(await outcome);
         Assert.Same(document, binding.Document);
     }
 
     [AvaloniaTheory]
-    [InlineData("binding")]
-    [InlineData("action")]
-    [InlineData("alias")]
-    [InlineData("chord")]
-    [InlineData("library")]
-    [InlineData("layer")]
-    [InlineData("settings")]
-    [InlineData("source")]
-    [InlineData("login")]
-    [InlineData("about")]
-    public async Task EscapeClosesEveryDialogWithAControlFocused(string screen)
+    [InlineData("binding", true)]
+    [InlineData("binding", false)]
+    [InlineData("action", true)]
+    [InlineData("action", false)]
+    [InlineData("alias", true)]
+    [InlineData("alias", false)]
+    [InlineData("chord", true)]
+    [InlineData("chord", false)]
+    [InlineData("library", true)]
+    [InlineData("library", false)]
+    [InlineData("layer", true)]
+    [InlineData("layer", false)]
+    [InlineData("settings", true)]
+    [InlineData("settings", false)]
+    [InlineData("source", true)]
+    [InlineData("source", false)]
+    [InlineData("login", true)]
+    [InlineData("login", false)]
+    [InlineData("about", true)]
+    [InlineData("about", false)]
+    public async Task EscapeClosesEveryDialogWithOrWithoutFocusedControl(string screen, bool focusControl)
     {
         using var host = new DialogHost();
         var document = Keymap.Parse(Source);
@@ -68,14 +77,25 @@ public sealed partial class DialogFlowTests
             _ => throw new ArgumentOutOfRangeException(nameof(screen))
         };
         var outcome = host.Show(dialog);
-        var input = Visible<TextBox>(dialog).FirstOrDefault(box => !box.IsReadOnly && box.IsEffectivelyEnabled);
-        if (input != null)
+        if (focusControl)
         {
-            if (screen is "binding" or "alias" or "source") SetText(input, "(unfinished draft");
-            input.Focus();
-            Assert.True(input.IsFocused);
+            var input = Visible<TextBox>(dialog).FirstOrDefault(box => !box.IsReadOnly && box.IsEffectivelyEnabled);
+            if (input != null)
+            {
+                if (screen is "binding" or "alias" or "source") SetText(input, "(unfinished draft");
+                input.Focus();
+                Assert.True(input.IsFocused);
+            }
+            else Visible<Button>(dialog).First(button => button.IsEffectivelyEnabled).Focus();
         }
-        else Visible<Button>(dialog).First(button => button.IsEffectivelyEnabled).Focus();
+        else
+        {
+            var initialFocus = Assert.IsAssignableFrom<Visual>(dialog.FocusManager!.GetFocusedElement());
+            Assert.Same(dialog, TopLevel.GetTopLevel(initialFocus));
+            // Clear logical focus without clicking or tabbing into the modal.
+            dialog.FocusManager!.ClearFocus();
+            Assert.Null(dialog.FocusManager.GetFocusedElement());
+        }
         dialog.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
         Assert.False(await outcome);
         Assert.False(dialog.IsVisible);

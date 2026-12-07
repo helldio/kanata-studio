@@ -12,6 +12,8 @@
     <AvaloniaResource Include="Assets/KanataStudio.png" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+    <!-- Use asynchronous D-Bus disconnect notifications after the UI dispatcher stops. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.92.0" />
 
     <Compile Remove="ProfileFiles.cs;KanataRuntimeService.cs;KanataRun.cs"/>
     <InternalsVisibleTo Include="KanataStudio.Checks" />

@@ -1,5 +1,30 @@
 # Kanata Studio development handoff
 
+## Escape focus and Linux shutdown checkpoint
+
+`WindowEscape` makes each window a keyboard focus target and restores focus to
+that window on opening or activation if focus still belongs to another window.
+Escape works immediately, with a focused control, or after logical focus is
+cleared. Modal cancellation still returns to the parent and leaves its draft
+unchanged; the main window uses the normal unsaved-edit and process-stop flow.
+AGENTS and the README require both focused and unfocused keyboard checks.
+
+The Linux shutdown exception was reproduced four times on the real X11 backend:
+Tmds.DBus.Protocol 0.21.3 sent disconnect notifications synchronously to an
+already stopped Avalonia dispatcher, printing an unhandled TaskCanceledException
+even with exit status 0. The app now explicitly selects Tmds.DBus.Protocol 0.92.0,
+which retains the API used by Avalonia 11.3.22 and posts these notifications
+asynchronously. Five repeated native desktop shutdowns then exited 0 without
+unhandled exceptions. The optional `--desktop-smoke` console check repeats the
+real application open/close cycle and audits both exit status and stderr.
+
+The installed .NET SDK 10.0.114 builds the solution with zero warnings or errors.
+Console checks against Kanata 1.12.0 and all 240 synthetic tests passed. The
+headless suite passed 77 of 78 tests, retaining the known NativeProfileSource
+viewport failure; all 24 Escape checks passed. Regenerated main-window and close-confirmation captures
+were inspected directly. Existing unrelated AUR and release-guide edits remain
+outside this milestone.
+
 ## KanataStudio namespace checkpoint
 
 Namespaces, assemblies, project files, source directories, and the solution now

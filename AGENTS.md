@@ -10,7 +10,7 @@ For a resumed session, read `docs/HANDOFF.md` for the verified baseline, origina
 - Put Avalonia views, runtime services, and per-user logon integration in `src/KanataStudio`. Keep platform-specific launch behavior behind `IKanataRuntimeService`.
 - Keep repeatable checks in `tests/KanataStudio.Checks`. Exercise the same document and runtime code used by the editor. Use a temporary directory for profiles and shortcuts.
 - Use framework APIs where practical. Introduce a dependency only when its benefit justifies distributing and maintaining it.
-- Every application screen and dialog must support Escape to leave the current screen. In modal editors, Escape cancels only the current draft and returns to the parent without applying changes. In the main window, Escape uses the normal close workflow, including confirmation for unsaved changes and cleanup of the owned Kanata process. Keep this behavior available when a text field or other control has focus, and cover new dialogs with keyboard navigation checks.
+- Every application screen and dialog must support Escape to leave the current screen immediately after opening, without requiring a click, Tab, or focus on a child control. In modal editors, Escape cancels only the current draft and returns to the parent without applying changes. In the main window, Escape uses the normal close workflow, including confirmation for unsaved changes and cleanup of the owned Kanata process. Keep this behavior available with or without a focused control, and cover both cases in keyboard navigation checks for new dialogs.
 
 ## Development workflow
 

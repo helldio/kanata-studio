@@ -73,7 +73,7 @@ Before the first overwrite of each profile in a Studio session, **Save** and **E
 
 Invalid action syntax and invalid or duplicate layer names show an inline message and disable the dialog's commit button until corrected.
 
-Press **Esc** to leave the current dialog without applying its draft, including while editing a text field. In nested editors, Esc returns to the parent dialog. In the main window, Esc closes the application through the normal close workflow: unsaved profile edits require confirmation, and Studio stops any Kanata process owned by the current session. Pressing Esc in the discard confirmation cancels closing and returns to the profile.
+Press **Esc** to leave the current dialog without applying its draft. This works immediately after opening the dialog, without clicking a control, and while editing a text field. In nested editors, Esc returns to the parent dialog. In the main window, Esc closes the application through the normal close workflow: unsaved profile edits require confirmation, and Studio stops any Kanata process owned by the current session. Pressing Esc in the discard confirmation cancels closing and returns to the profile.
 
 ### Keyboard view and layers
 
@@ -242,6 +242,14 @@ The native preservation tests edit saved workstation and text-editing fixtures t
 Physical layout tests compare the shipped JSON with the embedded presets, round-trip geometry and legends, and check custom layout discovery, import, and validation in temporary directories. The headless suite imports the documented Corne-style example and checks the cap positions and the profile text.
 
 The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataStudio.Checks/Screenshots/KanataStudio.Screenshots.csproj`.
+
+On Linux with an X11 or XWayland display and a session D-Bus, run the desktop shutdown check separately:
+
+```sh
+dotnet run --project tests/KanataStudio.Checks -- --desktop-smoke
+```
+
+This opens and closes the real application five times from a temporary working directory. It checks both the exit status and standard error for unhandled exceptions, including D-Bus callbacks after the desktop lifetime returns. It does not start Kanata or change login entries.
 
 ## Repository guide
 

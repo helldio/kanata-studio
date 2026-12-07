@@ -3,8 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Media;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 
 namespace KanataStudio;
 
@@ -16,12 +14,7 @@ public class StudioDialog : Window
         {
             if (e.Source is Button { IsCancel: true }) Close(false);
         });
-        AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || OwnedWindows.Count > 0) return;
-            e.Handled = true;
-            Close(false);
-        }, RoutingStrategies.Tunnel);
+        WindowEscape.Attach(this, () => Close(false));
     }
 
     protected override Type StyleKeyOverride => typeof(Window);

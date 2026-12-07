@@ -17,6 +17,8 @@ internal static partial class Program
     {
         try
         {
+            if (args is ["--desktop-smoke"]) return CheckDesktopShutdownAsync().GetAwaiter().GetResult();
+            if (args is ["--desktop-shutdown-child"]) return RunDesktopShutdownChild();
             if (args.FirstOrDefault() is "--check" or "--no-wait") return RunProbe(args);
             if (args.Length > 1) throw new ArgumentException("Pass at most one path to a Kanata TTY executable.");
             string engine = args.FirstOrDefault() ?? Environment.GetEnvironmentVariable("KANATA_TEST_EXECUTABLE") ?? ProfileFiles.FindEngine()
