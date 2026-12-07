@@ -32,6 +32,20 @@ To build a new installer and prepare its catalog submission, follow the [Windows
 
 ## Linux packages
 
+Install the latest published AppImage for your Linux architecture with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/helldio/kanata-studio/main/packaging/linux/install.sh | sh
+```
+
+The installer verifies the release SHA-256 checksum, installs for the current user
+without `sudo`, and adds a `kanata-studio` command and application-menu entry.
+Run the same command again to update. It requires `curl`, `sha256sum`, and standard
+Unix tools; no .NET SDK is needed. The current release provides x86_64; ARM64
+requires a release with an `aarch64.AppImage` asset. Install Kanata separately.
+See the [installation guide](docs/LINUX-INSTALL.md) for a specific version,
+installation paths, FUSE requirements, and removal instructions.
+
 Build recipes are available for AppImage, local Flatpak bundles, and the
 `kanata-studio-git` AUR package. AppImage and Flatpak bundle .NET; the AUR recipe
 uses the system .NET runtime. Install Kanata separately. These recipes have not

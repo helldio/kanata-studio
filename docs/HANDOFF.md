@@ -1,5 +1,29 @@
 # Kanata Studio development handoff
 
+## Linux per-user installer checkpoint
+
+`packaging/linux/install.sh` is a POSIX shell installer that accepts `curl | sh`
+and an optional `--version`. It resolves the latest GitHub release, downloads the
+matching x86_64/aarch64 AppImage and release checksums, verifies SHA-256, and
+extracts the icon before installation. It installs under the user's data directory
+with a launcher in `~/.local/bin` and an XDG menu entry. No sudo, engine setup,
+input permission changes, or login registration is performed. The README links
+`docs/LINUX-INSTALL.md` for requirements, updates, FUSE fallback, and removal.
+The raw GitHub installation URL requires publication of this commit; no push was
+performed. The current v0.2.1 release has only an x86_64 AppImage.
+
+Eight offline checks passed, including piped stdin, pinned/latest versions,
+launcher argument preservation and special-character paths, checksum failure
+preserving the installed app, architecture errors, and XDG fallback. A real
+v0.2.1 download, checksum, icon extraction, and installation passed with a
+temporary HOME/XDG_DATA_HOME. Graphical launch was not part of this installer check.
+The .NET solution built with zero warnings/errors; all 240 synthetic tests and the
+console harness passed. Parser valid/relative-include cases exited 0 and invalid
+action/missing-include cases exited 1 with their expected diagnostics. The headless
+suite passed 86 of 87 tests; the existing NativeProfileSource viewport overflow
+(565-pixel content in a 553-pixel presenter) remains. No application UI was changed.
+Previous AUR, release-guide, handoff, and editing-plan work remains separate.
+
 ## Escape focus and Linux shutdown checkpoint
 
 `WindowEscape` makes each window a keyboard focus target and restores focus to
