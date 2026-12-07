@@ -2,20 +2,26 @@ using Avalonia;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using System.ComponentModel;
 using KanataStudio.Core;
 
 namespace KanataStudio;
 
 internal sealed class AliasEditor : EditorDialog
 {
-    public string AliasName => (_name.Text ?? "").Trim();
+    public string AliasName => NativeAction.Parts(Result) is ["defalias", var name, _] ? name : DraftName;
+    private string DraftName => (_name.Text ?? "").Trim();
     private readonly TextBox _name;
     private readonly Func<string> _action;
     private readonly bool _create;
+    private readonly string? _originalName;
     internal AliasEditor(Keymap document, AliasBinding? alias, string? beforeAlias = null, string initialAction = "esc")
         : base(alias == null ? "Create alias" : "Edit alias", document, alias?.Name ?? beforeAlias)
     {
         _create = alias == null;
+        _originalName = alias?.Name;
         Label(Body, "Alias name");
         _name = new TextBox { Text = alias?.Name ?? "", IsReadOnly = !_create, Padding = new Thickness(6) };
         Body.Children.Add(_name);
@@ -23,23 +29,42 @@ internal sealed class AliasEditor : EditorDialog
         _action = ActionField(Body, "Action", alias?.Action ?? initialAction);
         Generate(() =>
         {
-            NativeAction.Atom(AliasName);
-            if (_create && (AliasName.StartsWith('@') || Document.Aliases.Any(a => a.Name == AliasName)))
+            NativeAction.Atom(DraftName);
+            if (_create && (DraftName.StartsWith('@') || Document.Aliases.Any(a => a.Name == DraftName)))
                 throw new FormatException("Choose a unique alias name without @.");
-            return $"(defalias {AliasName} {_action()})";
+            return $"(defalias {DraftName} {_action()})";
         });
     }
 
-    protected override void Commit() => Document = _create ? Document.AddAlias(AliasName, _action(), BeforeAlias) :
-        Document.SetAlias(AliasName, _action());
+    protected override string ValidateExpression(string expression)
+    {
+        expression = NativeAction.Single(expression);
+        if (NativeAction.Parts(expression) is not ["defalias", var name, var action])
+            throw new FormatException("Enter one defalias declaration containing a name and an action.");
+        if (_create) Document.AddAlias(name, action, BeforeAlias);
+        else
+        {
+            if (name != _originalName) throw new FormatException($"Keep the existing alias name {_originalName}.");
+            Document.SetAlias(name, action);
+        }
+        return expression;
+    }
+
+    protected override void Commit()
+    {
+        var parts = NativeAction.Parts(Result);
+        Document = _create ? Document.AddAlias(parts[1], parts[2], BeforeAlias) : Document.SetAlias(parts[1], parts[2]);
+    }
 }
 
 internal sealed class ChordEditor : EditorDialog
 {
     private Keymap? _candidate;
+    private readonly int? _index;
 
     public ChordEditor(Keymap document, int? index) : base(index == null ? "Create chord" : "Edit chord", document)
     {
+        _index = index;
         Height = 740;
         var initial = index is int i ? document.Chords[i] : new Chord([], "esc", "40", "first-release", []);
         Label(Body, "Chord keys");
@@ -59,6 +84,11 @@ internal sealed class ChordEditor : EditorDialog
             return _candidate.ChordText(index ?? Document.Chords.Count, wholeForm: Document.Chords.Count == 0);
         });
     }
+    protected override string ValidateExpression(string expression)
+    {
+        _candidate = Document.SetChord(_index, Chord.ParseExpression(expression));
+        return expression;
+    }
     protected override void Commit() => Document = _candidate!;
 }
 
@@ -67,9 +97,16 @@ internal enum DefinitionGroup { Chords, TapDance, Macros, Overrides, Aliases }
 
 internal sealed class ProfileEditors : StudioDialog
 {
-    private sealed record Entry(string Label, string Action, int Index, int? Layer = null)
+    private sealed record Entry(string Label, string Action, int Index, int? Layer = null) : INotifyPropertyChanged
     {
-        public override string ToString() => Label;
+        public string DisplayLabel { get; private set; } = Label;
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public void UpdateLabel(string label)
+        {
+            DisplayLabel = label;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayLabel)));
+        }
+        public override string ToString() => DisplayLabel;
     }
 
     public Keymap Document { get; private set; }
@@ -112,12 +149,20 @@ internal sealed class ProfileEditors : StudioDialog
         var buttons = new WrapPanel { Margin = new Thickness(0,12,0,0) };
         DockPanel.SetDock(buttons, Dock.Bottom);
         layout.Children.Add(buttons);
-        var preview = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 100,
+        var preview = new TextBox { Name = "KanataExpression", AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap, MinHeight = 40, MaxHeight = 100,
             FontFamily = new FontFamily("monospace") };
-        var expander = new Expander { Header = "Kanata preview", Content = preview };
+        var expander = new Expander { Header = "Kanata expression", Content = preview,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         DockPanel.SetDock(expander, Dock.Bottom);
         layout.Children.Add(expander);
         var entries = new ListBox();
+        entries.ItemTemplate = new FuncDataTemplate<Entry>((entry, _) =>
+        {
+            var label = new TextBlock();
+            label.Bind(TextBlock.TextProperty, new Binding(nameof(Entry.DisplayLabel)) { Source = entry });
+            return label;
+        });
         layout.Children.Add(entries);
         void Reload(int index)
         {
@@ -131,7 +176,7 @@ internal sealed class ProfileEditors : StudioDialog
             int selected = entries.SelectedIndex;
             if (!create && entry!.Layer is int layer)
             {
-                var picker = new ActionEditor(Document, entry.Action);
+                var picker = new ActionEditor(Document, Document.Binding(layer, entry.Index));
                 if (await picker.ShowDialog<bool>(this) != true) return;
                 Document = picker.Document.Assign(layer, entry.Index, picker.Result);
             }
@@ -161,16 +206,55 @@ internal sealed class ProfileEditors : StudioDialog
             Document = Document.RemoveChord(index);
             Reload(index);
         });
+        var error = new TextBlock { Name = "DraftError", Foreground = StudioTheme.Brush("Danger"), TextWrapping = TextWrapping.Wrap };
+        DockPanel.SetDock(error, Dock.Bottom);
+        layout.Children.Insert(layout.Children.IndexOf(expander), error);
+        var apply = new Button { Content = "_Apply" };
+        buttons.Children.Add(apply);
+        var create = buttons.Children.OfType<Button>().First();
+        bool selecting = false;
         void Selection()
         {
             var current = entries.SelectedItem as Entry;
             edit.IsEnabled = current != null;
-            preview.Text = current?.Action ?? "";
+            preview.IsEnabled = current != null;
+            selecting = true;
+            preview.Text = current == null ? "" : group == DefinitionGroup.Chords ? Document.ChordText(current.Index) :
+                current.Layer is int layer ? Document.Binding(layer, current.Index) : Document.Aliases[current.Index].Action;
+            selecting = false;
+            error.Text = "";
             if (delete != null) delete.IsEnabled = edit.IsEnabled;
         }
+        bool ValidateSelectedExpression()
+        {
+            if (selecting || entries.SelectedItem is not Entry current) return true;
+            try
+            {
+                string expression = preview.Text ?? "";
+                Document = group == DefinitionGroup.Chords ? Document.SetChord(current.Index, Chord.ParseExpression(expression)) :
+                    current.Layer is int layer ? Document.Assign(layer, current.Index, expression) :
+                    Document.SetAlias(Document.Aliases[current.Index].Name, expression);
+                var chord = group == DefinitionGroup.Chords ? Document.Chords[current.Index] : null;
+                current.UpdateLabel(chord != null ? $"{string.Join(" + ", chord.Keys)}   →   {chord.Action}   ·   {chord.Timeout} ms" :
+                    current.Layer is int selectedLayer ? $"{Document.LayerNames[selectedLayer]} / {Document.Keys[current.Index].Name}   →   {expression}" :
+                    $"@{Document.Aliases[current.Index].Name}   →   {expression}");
+                error.Text = "";
+                apply.IsEnabled = entries.IsEnabled = edit.IsEnabled = create.IsEnabled = true;
+                if (delete != null) delete.IsEnabled = true;
+                return true;
+            }
+            catch (FormatException ex)
+            {
+                error.Text = ex.Message;
+                apply.IsEnabled = entries.IsEnabled = edit.IsEnabled = create.IsEnabled = false;
+                if (delete != null) delete.IsEnabled = false;
+                return false;
+            }
+        }
+        preview.TextChanged += (_, _) => ValidateSelectedExpression();
+        apply.Click += (_, _) => { if (ValidateSelectedExpression()) Close(true); };
         entries.SelectionChanged += (_, _) => Selection();
         entries.DoubleTapped += async (_, _) => await EditAsync(false);
-        EditorDialog.Command(buttons, "_Apply", () => Close(true));
         buttons.Children.Add(new Button { Content = "Cancel", IsCancel = true });
         Reload(0);
         Selection();

@@ -473,7 +473,7 @@ public sealed partial class DialogFlowTests
     private static Button Apply(Window window) => Button(window, "_Apply");
 
     private static TextBox Editable(Window window, string? value = null) =>
-        Assert.Single(Visible<TextBox>(window), box => !box.IsReadOnly && (value == null || box.Text == value));
+        Assert.Single(Visible<TextBox>(window), box => !box.IsReadOnly && box.Name != "KanataExpression" && (value == null || box.Text == value));
 
     private static void SetText(TextBox input, string text)
     {
@@ -506,7 +506,7 @@ public sealed partial class DialogFlowTests
 
     private static void Preview(Window window, string expected)
     {
-        var preview = Assert.Single(Visible<Expander>(window), control => Equals(control.Header, "Kanata preview"));
+        var preview = Assert.Single(Visible<Expander>(window), control => Equals(control.Header, "Kanata expression"));
         preview.IsExpanded = true;
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();

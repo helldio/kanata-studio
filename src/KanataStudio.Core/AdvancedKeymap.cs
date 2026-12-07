@@ -3,6 +3,17 @@ namespace KanataStudio.Core;
 public sealed record AliasBinding(string Name, string Action);
 public sealed record Chord(string[] Keys, string Action, string Timeout, string Release, string[] DisabledLayers)
 {
+    public static Chord ParseExpression(string expression)
+    {
+        var fields = NativeSyntax.Read(expression);
+        if (fields.Count == 1 && fields[0].Items is { Count: > 0 } form && form[0].Read(expression) == "defchordsv2")
+            fields = form.Skip(1).ToArray();
+        if (fields.Count != 5 || fields[0].Items == null || fields[4].Items == null)
+            throw new FormatException("Enter one chord with keys, action, timeout, release behavior, and disabled layers.");
+        return new Chord(NativeAction.Parts(fields[0].Read(expression)), fields[1].Read(expression),
+            fields[2].Read(expression), fields[3].Read(expression), NativeAction.Parts(fields[4].Read(expression)));
+    }
+
     public string[] Fields => [NativeAction.List(Keys), NativeAction.Single(Action),
         NativeAction.Positive(Timeout), Release, NativeAction.List(DisabledLayers)];
 }

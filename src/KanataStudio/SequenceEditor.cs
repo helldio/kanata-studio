@@ -103,10 +103,13 @@ internal sealed partial class ActionEditor
     private sealed class StepEditor : EditorDialog
     {
         private readonly Func<string> _value;
-        public string Value => _value();
+        private readonly string _kind;
+        public string Value => _kind == "Delay" ? NativeAction.Positive(Result) :
+            string.Concat(NativeAction.ReadExpressions(Result).Select(action => NativeAction.ReadUnicode(action)));
 
         public StepEditor(Keymap document, string kind, string initial) : base("Edit " + kind.ToLowerInvariant(), document)
         {
+            _kind = kind;
             if (kind == "Delay")
             {
                 _value = Number(Body, "Delay (ms)", initial);
@@ -121,6 +124,15 @@ internal sealed partial class ActionEditor
                 text.TextChanged += (_, _) => Refresh();
                 Generate(() => string.Join(" ", NativeAction.UnicodeSteps(text.Text ?? "")));
             }
+        }
+
+        protected override string ValidateExpression(string expression)
+        {
+            if (_kind == "Delay") return NativeAction.Positive(expression.Trim());
+            var actions = NativeAction.ReadExpressions(expression);
+            if (actions.Length == 0 || actions.Any(action => NativeAction.ReadUnicode(action) == null))
+                throw new FormatException("Enter one or more Unicode actions.");
+            return expression;
         }
     }
 
@@ -175,8 +187,8 @@ internal sealed partial class ActionEditor
     private sealed class RuleEditor : EditorDialog
     {
         public Func<string> Condition { get; private set; } = () => "";
-        public Func<string> Output { get; }
-        public Func<string> Control { get; }
+        public Func<string> Output { get; private set; }
+        public Func<string> Control { get; private set; }
         public RuleEditor(Keymap document, string condition, string action, string control, string? beforeAlias)
             : base("Edit switch rule", document, beforeAlias)
         {
@@ -218,6 +230,23 @@ internal sealed partial class ActionEditor
             Output = ActionField(Body, "Then perform", action);
             Control = Segment(Body, "After matching", ["break", "fallthrough"], control);
             Generate(() => $"{Condition()} {Output()} {Control()}");
+        }
+
+        protected override string ValidateExpression(string expression)
+        {
+            var parts = NativeAction.ReadExpressions(expression);
+            if (parts is not [var condition, var action, var behavior] || !condition.StartsWith('('))
+                throw new FormatException("Enter a condition list, an action, and a rule behavior.");
+            NativeAction.Switch([(condition, action, behavior)], Document.Newline);
+            return expression;
+        }
+
+        protected override void Commit()
+        {
+            var parts = NativeAction.ReadExpressions(Result);
+            Condition = () => parts[0];
+            Output = () => parts[1];
+            Control = () => parts[2];
         }
     }
 }

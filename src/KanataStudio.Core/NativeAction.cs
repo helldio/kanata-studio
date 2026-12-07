@@ -5,6 +5,9 @@ namespace KanataStudio.Core;
 
 public static class NativeAction
 {
+    public static string[] ReadExpressions(string expression) =>
+        NativeSyntax.Read(expression).Select(part => part.Read(expression)).ToArray();
+
     public static string Single(string expression)
     {
         expression = expression.Trim();

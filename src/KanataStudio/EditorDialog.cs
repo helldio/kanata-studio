@@ -15,16 +15,22 @@ public abstract class EditorDialog : StudioDialog
     protected string? BeforeAlias { get; }
     public Keymap Document { get; protected set; }
     public string Result { get; private set; } = "";
-    private readonly TextBox _preview = new() { IsReadOnly = true, FontFamily = new FontFamily("monospace"),
-        TextWrapping = TextWrapping.Wrap, MaxHeight = 130 };
+    private readonly TextBox _expression = new() { Name = "KanataExpression", AcceptsReturn = true,
+        FontFamily = new FontFamily("monospace"), TextWrapping = TextWrapping.Wrap, MinHeight = 40, MaxHeight = 130 };
     private readonly TextBlock _error = new() { Name = "DraftError", TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _nativeNotice = new() { IsVisible = false, FontSize = 12,
+        Text = "Native expression edited. Changing a visual control regenerates this field.", TextWrapping = TextWrapping.Wrap };
     private readonly Button _apply = new() { Content = "_Apply", IsDefault = true };
     private Func<string>? _generate;
+    private bool _writingExpression;
+    private bool _nativeDraft;
+    private string _generatedText = "";
 
     protected EditorDialog(string title, Keymap document, string? beforeAlias = null)
     {
         Title = title;
         _error.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Danger"));
+        _nativeNotice.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Muted"));
         Document = document;
         BeforeAlias = beforeAlias;
         Width = 780;
@@ -37,7 +43,18 @@ public abstract class EditorDialog : StudioDialog
         var bottom = new StackPanel();
         DockPanel.SetDock(bottom, Dock.Bottom);
         layout.Children.Add(bottom);
-        bottom.Children.Add(new Expander { Header = "Kanata preview", Content = _preview, Margin = new Thickness(0,8,0,4) });
+        bottom.Children.Add(new Expander { Header = "Kanata expression", Content = _expression,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0,8,0,4) });
+        ToolTip.SetTip(_expression, "Edit the native expression directly. Changing a visual control regenerates this field.");
+        _expression.TextChanged += (_, _) =>
+        {
+            if (_writingExpression || _generate == null || !_nativeDraft && (_expression.Text ?? "") == _generatedText) return;
+            _nativeDraft = true;
+            _nativeNotice.IsVisible = (_expression.Text ?? "") != _generatedText;
+            ValidateDraft();
+        };
+        bottom.Children.Add(_nativeNotice);
         bottom.Children.Add(_error);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         bottom.Children.Add(actions);
@@ -45,7 +62,8 @@ public abstract class EditorDialog : StudioDialog
         actions.Children.Add(new Button { Content = "Cancel", IsCancel = true });
         _apply.Click += (_, _) =>
         {
-            Refresh();
+            if (_nativeDraft || (_expression.Text ?? "") != _generatedText) ValidateDraft();
+            else Refresh();
             if (!_apply.IsEnabled) return;
             try { Commit(); Close(true); }
             catch (FormatException ex) { _error.Text = ex.Message; }
@@ -54,6 +72,23 @@ public abstract class EditorDialog : StudioDialog
     }
 
     protected virtual void Commit() { }
+    protected virtual string ValidateExpression(string expression) => NativeAction.Single(expression);
+
+    private void ValidateDraft()
+    {
+        try
+        {
+            Result = ValidateExpression(_expression.Text ?? "");
+            _error.Text = "";
+            _apply.IsEnabled = true;
+        }
+        catch (FormatException ex)
+        {
+            Result = "";
+            _error.Text = ex.Message;
+            _apply.IsEnabled = false;
+        }
+    }
 
     protected void Generate(Func<string> generate)
     {
@@ -64,20 +99,24 @@ public abstract class EditorDialog : StudioDialog
     protected void Refresh()
     {
         if (_generate == null) return;
+        _nativeDraft = false;
+        _nativeNotice.IsVisible = false;
+        _writingExpression = true;
         try
         {
-            Result = _generate();
-            _preview.Text = Result;
-            _error.Text = "";
-            _apply.IsEnabled = true;
+            _generatedText = _generate();
+            _expression.Text = _generatedText;
+            ValidateDraft();
         }
         catch (FormatException ex)
         {
             Result = "";
-            _preview.Clear();
+            _generatedText = "";
+            _expression.Clear();
             _error.Text = ex.Message;
             _apply.IsEnabled = false;
         }
+        finally { _writingExpression = false; }
     }
 
     protected static void Label(Panel panel, string text) =>

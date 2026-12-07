@@ -45,13 +45,16 @@ internal static partial class Program
         Require(doc.LayerRoles("base").SequenceEqual(["Base", "Permanent"]) && doc.LayerRoles("nav").Contains("Momentary"),
             "Layer badges missed activation modes.");
         var chord = doc.Chords[0];
-        var updated = doc.SetChord(0, chord with { Action = "esc", Timeout = "41" });
+        var updated = doc.SetChord(0, Chord.ParseExpression("(a s) esc 41 first-release ()"));
         string expected = text.Replace("concurrent-tap-hold no", "concurrent-tap-hold yes").Replace("(multi a b)40", "esc 41");
         Require(updated.Text == expected && updated.Chords[1].Timeout == "60", "Chord edit lost comments or joined adjacent atoms.");
         ExpectFormat(() => doc.SetChord(null, chord with { Keys = ["s", "a"] }), "duplicate chord");
         ExpectFormat(() => doc.SetChord(null, chord with { Keys = ["a"] }), "single-key chord");
         ExpectFormat(() => updated.SetChord(0, chord with { Timeout = "0" }), "zero timeout");
         ExpectFormat(() => updated.SetChord(0, chord with { DisabledLayers = ["absent"] }), "unknown layer");
+        ExpectFormat(() => Chord.ParseExpression("(a s) esc 41 first-release"), "incomplete native chord");
+        ExpectFormat(() => Chord.ParseExpression("(defchordsv2 (a s) esc 41 first-release () (s d) a 40 first-release ())"),
+            "multiple native chords in one edit");
         Require(updated.RemoveChord(0).Chords.Single().Action == "@copy", "Deleted the wrong chord.");
         var alias = doc.AddAlias("paste", "C-v", "other").SetAlias("other", "@paste");
         Require(alias.Text.Contains(";; keep alias comment\r\n paste C-v\r\n  other @paste"), "Alias insertion changed surrounding trivia or ordering.");
@@ -79,8 +82,8 @@ internal static partial class Program
             var doc = Keymap.Parse("(defcfg process-unmapped-keys yes)\r\n(include sibling.kbd)\r\n(defsrc a s d)\r\n(deflayer base a s d)\r\n").AddLayer("nav");
             int i = 0;
             foreach (var action in AdvancedActions()) doc = doc.AddAlias($"action{++i}", action);
-            doc = doc.SetChord(null, new Chord(["a", "s"], "@action1", "40", "first-release", ["nav"]))
-                .SetChord(null, new Chord(["s", "d"], "(caps-word 2000)", "55", "all-released", []));
+            doc = doc.SetChord(null, Chord.ParseExpression("(defchordsv2 (a s) @action1 40 first-release (nav))"))
+                .SetChord(null, Chord.ParseExpression("(s d) (caps-word 2000) 55 all-released ()"));
             ExpectParser(await ProfileFiles.ExportAsync(doc, path, engine, false), 0, "advanced actions and chords with relative include");
             var reopened = ProfileFiles.Open(path);
             Require(reopened.Text == doc.Text && reopened.Aliases.Select(a => a.Action).SequenceEqual(AdvancedActions()),
