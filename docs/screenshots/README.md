@@ -8,7 +8,7 @@ To refresh the showcase, run this command from the repository root with the
 .NET 10 SDK:
 
 ```sh
-dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj
+dotnet test tests/KanataStudio.Checks/Screenshots/KanataStudio.Screenshots.csproj
 ```
 
 Inspect the generated images at full size for readable labels, alignment, and

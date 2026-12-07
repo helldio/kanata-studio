@@ -17,9 +17,9 @@ system .NET runtime.
 Before preparing a candidate, run from the repository root:
 
 ```sh
-dotnet build KanataGui.slnx
-dotnet test KanataGui.slnx
-dotnet run --project tests/KanataGui.Checks
+dotnet build KanataStudio.slnx
+dotnet test KanataStudio.slnx
+dotnet run --project tests/KanataStudio.Checks
 desktop-file-validate packaging/linux/io.github.helldio.KanataStudio.desktop
 appstreamcli validate --no-net packaging/linux/io.github.helldio.KanataStudio.metainfo.xml
 ```

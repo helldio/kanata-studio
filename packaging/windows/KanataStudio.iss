@@ -12,8 +12,8 @@ ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.19045
 OutputBaseFilename=KanataStudio-{#AppVersion}-win-x64-setup
-SetupIconFile=..\..\src\KanataGui\Assets\KanataStudio.ico
-UninstallDisplayIcon={app}\KanataGui.exe
+SetupIconFile=..\..\src\KanataStudio\Assets\KanataStudio.ico
+UninstallDisplayIcon={app}\KanataStudio.exe
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName=Kanata Studio
@@ -22,4 +22,4 @@ UninstallDisplayName=Kanata Studio
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Kanata Studio"; Filename: "{app}\KanataGui.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\Kanata Studio"; Filename: "{app}\KanataStudio.exe"; WorkingDir: "{app}"

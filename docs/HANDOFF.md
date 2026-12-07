@@ -1,5 +1,24 @@
 # Kanata Studio development handoff
 
+## KanataStudio namespace checkpoint
+
+Namespaces, assemblies, project files, source directories, and the solution now
+use `KanataStudio`. Build with `dotnet build KanataStudio.slnx` and run the
+console checks with `dotnet run --project tests/KanataStudio.Checks`. Avalonia
+resource URIs, embedded layout names, friend assemblies, package launchers,
+Windows installer targets, desktop entries, and AUR checksums use the new names.
+The README showcase captures were refreshed where the assembly name is visible.
+
+On Linux with .NET SDK 10.0.404, the solution built with zero warnings or errors,
+the console harness passed against Kanata 1.12.0, and all 240 synthetic tests
+passed. The headless suite passed 45 of 46 tests; `LayerAndProfileDialogs` still
+reports the previously documented `NativeProfileSource` viewport overflow
+(565 pixels of content in a 553-pixel presenter). No UI layout was changed.
+The refreshed showcase PNGs were inspected directly. A self-contained Linux x64
+publish produced the renamed executable and assemblies, and notice collection
+succeeded. Shell syntax, desktop entries, AUR metadata, and checksums passed
+validation. Windows installer execution remains unverified on this Linux host.
+
 ## Linux packaging checkpoint
 
 Linux release preparation now lives under `packaging/linux`, `packaging/flatpak`,
@@ -27,7 +46,7 @@ installation successfully from a temporary source snapshot; makepkg generated
 `.SRCINFO`. A clean-chroot makepkg/namcap run is still required before submission.
 Generated packages remain ignored under `artifacts/linux/0.2.1/x64/`.
 
-The full `dotnet test KanataGui.slnx` command exits 1 on this host: 45 of 46
+The full `dotnet test KanataStudio.slnx` command exits 1 on this host: 45 of 46
 headless tests pass, but `LayerAndProfileDialogs` reports that `NativeProfileSource`
 (height 565) exceeds its scroll presenter (height 553). The same failure was
 reproduced from the original committed source in a temporary directory. No UI or
@@ -70,13 +89,13 @@ Kanata 1.12.0 TTY checked ANSI 65% and the Corne example with `--check --no-wait
 
 The split projection now fills X=0..6 and X=7..15, with 5/T/G/B on the left, 6/Y/H/N on the right, two shared 3u Space keys, and no center nubs filler. ABNT2 Full-size has 107 physical keys: separate one-row kp+ and kp. keys, a two-row kprt, and bottom kp,. The existing ISO Enter lower stem is 1.25u and Right Shift is 1.75u; regression checks confirm their right edges at X=15 for all three ABNT2 presets. Unmapped physical caps render at 0.45 opacity and remain clickable.
 
-The solution build passed with zero warnings or errors. `dotnet test KanataGui.slnx` passed 171 synthetic/preservation tests and 39 headless tests, plus the console harness. A separate `dotnet run --project tests/KanataGui.Checks` passed the updated geometry assertions and installed Kanata parser checks (valid relative-include profiles exit 0; invalid documents exit 1). Regenerated screenshots 07, 08, 29, and 30 and minimum split/full-size views were inspected directly for alignment, labels, and overlap.
+The solution build passed with zero warnings or errors. `dotnet test KanataStudio.slnx` passed 171 synthetic/preservation tests and 39 headless tests, plus the console harness. A separate `dotnet run --project tests/KanataStudio.Checks` passed the updated geometry assertions and installed Kanata parser checks (valid relative-include profiles exit 0; invalid documents exit 1). Regenerated screenshots 07, 08, 29, and 30 and minimum split/full-size views were inspected directly for alignment, labels, and overlap.
 
 ## Automated verification checkpoint
 
 The native preservation checks validate workstation and editing profiles with Kanata 1.12.0 on Windows. The fixtures cover advanced directives, template-generated settings and aliases, CRLF with a UTF-8 BOM, and an unterminated final comment line. The tests compare saved bytes against the expected single-binding edit. The first in-session overwrite creates a sibling `.kbd.bak`. Rejected validation and stale saves preserve an existing backup. Concurrent saves with an outdated baseline report a conflict.
 
-Run `dotnet test KanataGui.slnx` for the console harness, 160 seeded profile round trips, a negative parser case, and 39 Avalonia headless cases. The profile matrix uses each of the eight presets with multiple layers, advanced actions, native overrides, global chords, settings, comments, and a relative include. Kanata 1.12.0 on Windows accepted all 160 profiles with exit 0. It returned exit 1 for an unknown action and a missing include. The failed direct save preserved the saved bytes. Set `KANATA_TEST_EXECUTABLE` when the TTY binary is outside `PATH`.
+Run `dotnet test KanataStudio.slnx` for the console harness, 160 seeded profile round trips, a negative parser case, and 39 Avalonia headless cases. The profile matrix uses each of the eight presets with multiple layers, advanced actions, native overrides, global chords, settings, comments, and a relative include. Kanata 1.12.0 on Windows accepted all 160 profiles with exit 0. It returned exit 1 for an unknown action and a missing include. The failed direct save preserved the saved bytes. Set `KANATA_TEST_EXECUTABLE` when the TTY binary is outside `PATH`.
 
 The headless runs cover dialog commits, cancellation, invalid drafts, native previews, and minimum-size keyboard layouts. They produce 51 PNGs in `artifacts/screenshots/`, including the Chords library and editor and both new ABNT2 presets. The geometry checks cover the ISO Enter polygon and the Backslash key beside it, square function keys, and aligned split columns with shared thumb bindings. Hardware remapping, OS file picker surfaces, and an actual graphical sign-in remain outside headless verification.
 
@@ -88,7 +107,7 @@ Windows and Debian under WSL passed the settings and workspace checks. The insta
 
 ## Avalonia checkpoint
 
-Kanata Studio now builds as an Avalonia 11 desktop app targeting `net10.0`. It runs on Windows and on Linux through X11, including XWayland on Wayland desktops. The editor retains the native profile model in `KanataGui.Core` and uses Windows and Linux implementations of `IKanataRuntimeService` for engine selection and launch. The key inspector, action palette, settings and process log work with the portable editor. The Linux startup dialog uses the existing XDG registration adapter.
+Kanata Studio now builds as an Avalonia 11 desktop app targeting `net10.0`. It runs on Windows and on Linux through X11, including XWayland on Wayland desktops. The editor retains the native profile model in `KanataStudio.Core` and uses Windows and Linux implementations of `IKanataRuntimeService` for engine selection and launch. The key inspector, action palette, settings and process log work with the portable editor. The Linux startup dialog uses the existing XDG registration adapter.
 
 The .NET 10.0.204 solution build finished with zero warnings and errors on Windows and Debian under WSL. The console harness passed through `dotnet test` on both platforms. Kanata 1.12.0 returned exit 0 and `config file is valid` for the profile with a destination-relative include. The invalid action and missing include returned exit 1 with `Unknown key/action: not-a-kanata-action` and `Referenced unknown alias copy`. These checks used temporary paths containing spaces and Unicode. The Linux desktop window opened through WSLg's XWayland server. Its account lacked access to `/dev/uinput`, so the launch check reported the permission issue without spawning the probe remapper. Physical remapping and a graphical sign-in remain manual checks.
 
@@ -100,7 +119,7 @@ The workspace checks cover preset coverage and source ordering, nested and varia
 
 ## Advanced configuration checkpoint
 
-**Advanced configuration and per-user login.** The existing WPF editor now has shared keyboard, modifier, layer and action selectors, with visual editors for aliases, combos, dual-role keys, tap-dance, macros, conditional rules, one-shot and Caps Word. Restart with edits validates the new snapshot before stopping the owned session. The portable startup project under `src/KanataGui/Startup` shares profile validation with the Windows editor and supplies the Linux and macOS command-line workflow. See the [user guide](../README.md) for entry points and build commands.
+**Advanced configuration and per-user login.** The existing WPF editor now has shared keyboard, modifier, layer and action selectors, with visual editors for aliases, combos, dual-role keys, tap-dance, macros, conditional rules, one-shot and Caps Word. Restart with edits validates the new snapshot before stopping the owned session. The portable startup project under `src/KanataStudio/Startup` shares profile validation with the Windows editor and supplies the Linux and macOS command-line workflow. See the [user guide](../README.md) for entry points and build commands.
 
 The .NET 10 single-worker Release build succeeded with zero warnings or errors. The console harness checked localized edits, visual picker hydration and interaction, macro grouping and reordering, positive timeouts, preservation of comments and CRLF, and startup installation, update, inspection and removal in temporary directories. Kanata 1.12.0 accepted the advanced document with a destination-relative include (exit 0, `config file is valid`). The invalid action and missing include checks returned exit 1 with `Unknown key/action: not-a-kanata-action` and `Referenced unknown alias copy`. A rejected restart preserved the running session.
 
@@ -139,7 +158,7 @@ The resume session inspected the original ten untracked files, the empty index a
 ## Decisions already made
 
 - **Platform and stack.** The initial implementation targets Windows with WPF and .NET 10. This was an implementation choice based on the development machine and the Windows logon requirement. The user did not specify a toolkit or require other platforms. Keep the core library portable.
-- **Product identity.** The repository is `kanata-gui`, the product name in the project file is **Kanata Studio**, and the executable assembly name is `KanataGui`.
+- **Product identity.** The repository is `kanata-gui`, the product name in the project file is **Kanata Studio**, and the executable assembly name is `KanataStudio`.
 - **Document format.** Use native `.kbd` as the editable and exported format. Preserve comments, unknown forms, and formatting outside the edited region. The design calls for selecting keys and layers visually. The Kanata executable owns final semantic validation.
 - **Engine integration.** Keep Kanata external. Pass the executable and arguments separately and set the working directory to the profile’s directory. Validate before launch and before configuring logon. Stop only processes owned by the editor session.
 - **Engineering conventions.** Prefer framework APIs. Shared project settings enable nullable reference types, implicit usings, and warnings as errors. Use focused English commits. Exercise runtime integration using temporary files and a substitute Startup directory.
@@ -148,10 +167,10 @@ The resume session inspected the original ten untracked files, the empty index a
 
 | File or directory | Present at handoff | Intended responsibility |
 | --- | --- | --- |
-| `KanataGui.slnx`, `Directory.Build.props` | Solution includes all three projects and their shared build settings. | Solution entry point and compiler policy |
-| `src/KanataGui.Core/` | A single `.csproj` targeting `net10.0`; builds an empty library. | Parse source and layer forms, describe keyboard geometry, and apply localized edits |
-| `src/KanataGui/` | A WPF `WinExe` project targeting `net10.0-windows`; references Core. | Application entry point, views, file dialogs, settings, Kanata lifecycle, and logon integration |
-| `tests/KanataGui.Checks/` | A Windows console project with WPF support; references the app. No test code. | Automated acceptance and regression checks with a nonzero exit on failure |
+| `KanataStudio.slnx`, `Directory.Build.props` | Solution includes all three projects and their shared build settings. | Solution entry point and compiler policy |
+| `src/KanataStudio.Core/` | A single `.csproj` targeting `net10.0`; builds an empty library. | Parse source and layer forms, describe keyboard geometry, and apply localized edits |
+| `src/KanataStudio/` | A WPF `WinExe` project targeting `net10.0-windows`; references Core. | Application entry point, views, file dialogs, settings, Kanata lifecycle, and logon integration |
+| `tests/KanataStudio.Checks/` | A Windows console project with WPF support; references the app. No test code. | Automated acceptance and regression checks with a nonzero exit on failure |
 | `.gitignore`, `.gitattributes` | Build outputs and common IDE files ignored; text normalization configured. | Keep build artifacts out of the repository |
 | `README.md`, `AGENTS.md`, `HANDOFF.md` | English project overview, contributor instructions, and this checkpoint. | Keep release instructions aligned with implemented behavior |
 
@@ -161,7 +180,7 @@ The intended dependency direction is checks → WPF app → Core. Keep Windows-s
 
 The original session ran `git init -b main` in an empty directory before writing files. At this handoff `main` has no commits, no staged entries, and no configured remotes. An earlier staging request was interrupted before it changed the index. There are no commit hashes to recover. Source and documentation are present as untracked files on disk.
 
-The original eight paths were `.gitattributes`, `.gitignore`, `AGENTS.md`, `Directory.Build.props`, `KanataGui.slnx`, and the three project files in the table above. This handoff adds `README.md` and `HANDOFF.md` and updates `AGENTS.md`. Local verification may leave ignored `bin/` and `obj/` directories.
+The original eight paths were `.gitattributes`, `.gitignore`, `AGENTS.md`, `Directory.Build.props`, `KanataStudio.slnx`, and the three project files in the table above. This handoff adds `README.md` and `HANDOFF.md` and updates `AGENTS.md`. Local verification may leave ignored `bin/` and `obj/` directories.
 
 At resume, inspect and commit the files already on disk. If HEAD already exists, inspect its history before applying this baseline recipe.
 
@@ -169,7 +188,7 @@ At resume, inspect and commit the files already on disk. If HEAD already exists,
 git status --short --branch --untracked-files=all
 git log --all --oneline --decorate
 git diff --cached --stat
-git add -- .gitattributes .gitignore Directory.Build.props KanataGui.slnx AGENTS.md README.md docs/HANDOFF.md src tests
+git add -- .gitattributes .gitignore Directory.Build.props KanataStudio.slnx AGENTS.md README.md docs/HANDOFF.md src tests
 git diff --cached --check
 git diff --cached --stat
 git commit -m "Initialize Kanata Studio solution and development guides"
@@ -193,8 +212,8 @@ Run these commands from the repository root on Windows with the .NET 10 SDK.
 
 ```powershell
 dotnet --version
-dotnet sln KanataGui.slnx list
-dotnet build KanataGui.slnx -m:1
+dotnet sln KanataStudio.slnx list
+dotnet build KanataStudio.slnx -m:1
 Get-Command kanata*.exe | Select-Object Name, Source
 ```
 
@@ -239,7 +258,7 @@ These are engineering recommendations for the next session. Template coverage, l
 | Engine validation | Test valid and invalid mappings and a relative include. Capture real diagnostics. A failed check must prevent launch and logon registration. |
 | Manual launch and stop | Verify the selected executable, arguments, working directory, and observed remapping in a controlled session. Exercise missing executable, early exit, repeat start, and stop with another unrelated process present. |
 | Sign-in | In a temporary Startup location, create, read back, update, and remove the entry while preserving unrelated entries. In a disposable Windows account, enable it and sign in again to verify the intended profile actually runs. |
-| Release build | Run `dotnet build KanataGui.slnx -c Release`, run the console checks explicitly, and launch the resulting application. Follow the final README on a clean checkout. |
+| Release build | Run `dotnet build KanataStudio.slnx -c Release`, run the console checks explicitly, and launch the resulting application. Follow the final README on a clean checkout. |
 
 ## Primary references
 

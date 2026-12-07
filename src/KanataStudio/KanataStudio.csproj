@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Startup/**</DefaultItemExcludes>
+    <AssemblyName>KanataStudio</AssemblyName>
+    <ApplicationIcon>Assets/KanataStudio.ico</ApplicationIcon>
+    <Product>Kanata Studio</Product>
+    <Description>Visual keymap editor and launcher for Kanata.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/KanataStudio.png" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
+
+    <Compile Remove="ProfileFiles.cs;KanataRuntimeService.cs;KanataRun.cs"/>
+    <InternalsVisibleTo Include="KanataStudio.Checks" />
+    <InternalsVisibleTo Include="KanataStudio.Screenshots" />
+    <ProjectReference Include="Startup/KanataStudio.Startup.csproj"/>
+    <ProjectReference Include="../KanataStudio.Core/KanataStudio.Core.csproj" />
+  </ItemGroup>
+</Project>

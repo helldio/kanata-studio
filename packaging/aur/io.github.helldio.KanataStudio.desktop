@@ -7,4 +7,4 @@ Icon=io.github.helldio.KanataStudio
 Terminal=false
 Categories=Utility;
 Keywords=keyboard;keymap;kanata;
-StartupWMClass=KanataGui
+StartupWMClass=KanataStudio

@@ -14,7 +14,7 @@ case $arch in
     *) echo 'Architecture must be x64 or arm64.' >&2; exit 2 ;;
 esac
 command -v dotnet >/dev/null
-version=${3:-$(dotnet msbuild "$repo/src/KanataGui/KanataGui.csproj" -nologo -verbosity:quiet -target:ResolveKanataVersion -getProperty:Version)}
+version=${3:-$(dotnet msbuild "$repo/src/KanataStudio/KanataStudio.csproj" -nologo -verbosity:quiet -target:ResolveKanataVersion -getProperty:Version)}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Supply a numeric release version.' >&2; exit 2; }
 out="$repo/artifacts/linux/$version/$arch/$format"
 [[ ! -e $out ]] || { echo "Output already exists: $out" >&2; exit 1; }
@@ -29,7 +29,7 @@ work=$(mktemp -d "$(dirname -- "$out")/.build-XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 payload="$work/payload"
 app="$payload/lib/kanata-studio"
-dotnet publish "$repo/src/KanataGui/KanataGui.csproj" -c Release -r "linux-$arch" \
+dotnet publish "$repo/src/KanataStudio/KanataStudio.csproj" -c Release -r "linux-$arch" \
     --self-contained true -p:PublishTrimmed=false -p:Version="$version" -o "$app"
 install -Dm644 "$repo/LICENSE" "$app/LICENSE"
 # Include upstream notices shipped in restored packages, including the runtime.
@@ -39,7 +39,7 @@ chmod -R a+rX "$payload"
 id=io.github.helldio.KanataStudio
 install -Dm644 "$repo/packaging/linux/$id.desktop" "$payload/share/applications/$id.desktop"
 install -Dm644 "$repo/packaging/linux/$id.metainfo.xml" "$payload/share/metainfo/$id.metainfo.xml"
-install -Dm644 "$repo/src/KanataGui/Assets/KanataStudio.png" "$payload/share/icons/hicolor/256x256/apps/$id.png"
+install -Dm644 "$repo/src/KanataStudio/Assets/KanataStudio.png" "$payload/share/icons/hicolor/256x256/apps/$id.png"
 if [[ $format == flatpak ]]; then
     install -Dm755 "$repo/packaging/flatpak/kanata-studio" "$payload/bin/kanata-studio"
     cp "$repo/packaging/flatpak/$id.json" "$work/$id.json"
@@ -55,7 +55,7 @@ else
     install -Dm755 "$repo/packaging/linux/AppRun" "$appdir/AppRun"
     install -Dm755 "$repo/packaging/linux/kanata-studio" "$appdir/usr/bin/kanata-studio"
     cp "$repo/packaging/linux/$id.desktop" "$appdir/$id.desktop"
-    cp "$repo/src/KanataGui/Assets/KanataStudio.png" "$appdir/$id.png"
+    cp "$repo/src/KanataStudio/Assets/KanataStudio.png" "$appdir/$id.png"
     ln -s "$id.png" "$appdir/.DirIcon"
     if [[ $format == appimage ]]; then
         ln -s "$id.metainfo.xml" "$appdir/usr/share/metainfo/$id.appdata.xml"

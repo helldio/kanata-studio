@@ -17,14 +17,14 @@ source=('kanata-studio::git+https://github.com/helldio/kanata-studio.git#branch=
         'io.github.helldio.KanataStudio.desktop'
         'io.github.helldio.KanataStudio.metainfo.xml')
 sha256sums=('SKIP'
-            '016952ea5cb79c4b9bbcad2c03f6fd554ff7631112f4d6275cf73ff90f68ddd2'
-            '35a09e836e3e9efb9cf812b80b98a752e46a053b55bab4585f3ed04d6b57dc89'
+            '1be2c2fbc989c5b3637a66fa8c1a61c90703bd197b6022db1071a34fb57df899'
+            'ac9e285db4ef07b07c519d493b0286579527b360a4ac4fbd1f18b09a1ce1be51'
             '59357970ecb0bfc3f201aab49386a9bdcb68ab951a9bdc8ed4bf103130f487d8')
 
 pkgver() {
     cd "$srcdir/kanata-studio"
     local version
-    version=$(dotnet msbuild src/KanataGui/KanataGui.csproj -nologo -verbosity:quiet -target:ResolveKanataVersion -getProperty:Version)
+    version=$(dotnet msbuild src/KanataStudio/KanataStudio.csproj -nologo -verbosity:quiet -target:ResolveKanataVersion -getProperty:Version)
     printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
@@ -33,14 +33,14 @@ prepare() {
     local runtime=linux-x64
     [[ $CARCH == aarch64 ]] && runtime=linux-arm64
     export DOTNET_CLI_TELEMETRY_OPTOUT=1
-    dotnet restore src/KanataGui/KanataGui.csproj -r "$runtime"
+    dotnet restore src/KanataStudio/KanataStudio.csproj -r "$runtime"
 }
 
 build() {
     cd "$srcdir/kanata-studio"
     local runtime=linux-x64
     [[ $CARCH == aarch64 ]] && runtime=linux-arm64
-    dotnet publish src/KanataGui/KanataGui.csproj -c Release -r "$runtime" \
+    dotnet publish src/KanataStudio/KanataStudio.csproj -c Release -r "$runtime" \
         --self-contained false --no-restore -p:PublishTrimmed=false \
         -p:Version="${pkgver%%.r*}" -p:PathMap="$srcdir/kanata-studio=/_/kanata-studio" -o publish
 }
@@ -53,6 +53,6 @@ package() {
     local id=io.github.helldio.KanataStudio
     install -Dm644 "$srcdir/$id.desktop" "$pkgdir/usr/share/applications/$id.desktop"
     install -Dm644 "$srcdir/$id.metainfo.xml" "$pkgdir/usr/share/metainfo/$id.metainfo.xml"
-    install -Dm644 src/KanataGui/Assets/KanataStudio.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/$id.png"
+    install -Dm644 src/KanataStudio/Assets/KanataStudio.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/$id.png"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

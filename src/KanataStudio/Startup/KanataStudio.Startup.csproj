@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../ProfileFiles.cs" Link="ProfileFiles.cs" />
+    <Compile Include="../KanataRuntimeService.cs;../KanataRun.cs" />
+    <InternalsVisibleTo Include="KanataStudio" />
+    <ProjectReference Include="../../KanataStudio.Core/KanataStudio.Core.csproj" />
+  </ItemGroup>
+</Project>

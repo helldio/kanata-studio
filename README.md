@@ -54,8 +54,8 @@ Install the .NET 10 SDK and a Kanata TTY executable for your operating system. O
 Run these commands from the repository root.
 
 ```sh
-dotnet build KanataGui.slnx
-dotnet run --no-build --project src/KanataGui
+dotnet build KanataStudio.slnx
+dotnet run --no-build --project src/KanataStudio
 ```
 
 For a release build, add `-c Release` to both commands.
@@ -215,9 +215,9 @@ After enabling startup, opening or exporting another profile or selecting anothe
 **Linux and macOS command line.** Build or run the portable startup project directly with the .NET 10 SDK. Pass the installed Kanata executable and the saved profile. Repeat `enable` to update either path. The following commands run from the repository root.
 
 ```sh
-dotnet run --project src/KanataGui/Startup -- enable "/path/to/kanata" "/path/to/my profile.kbd"
-dotnet run --project src/KanataGui/Startup -- status
-dotnet run --project src/KanataGui/Startup -- disable
+dotnet run --project src/KanataStudio/Startup -- enable "/path/to/kanata" "/path/to/my profile.kbd"
+dotnet run --project src/KanataStudio/Startup -- status
+dotnet run --project src/KanataStudio/Startup -- disable
 ```
 
 On Linux the helper writes `$XDG_CONFIG_HOME/autostart/kanata.desktop`, defaulting to `~/.config/autostart/kanata.desktop`. Use a desktop session with XDG autostart and an account with access to the configured input devices. On macOS it writes `~/Library/LaunchAgents/com.jtroo.kanata.plist` with a separate argument vector and working directory. The installed Kanata binary needs its normal device and Accessibility permissions. Entries take effect at the next graphical login. The helper reports a naming conflict if another program owns that entry. [XDG executable format](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html) · [Apple LaunchAgents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
@@ -227,8 +227,8 @@ On Linux the helper writes `$XDG_CONFIG_HOME/autostart/kanata.desktop`, defaulti
 With Kanata on `PATH`, run the checks on Windows or Linux. The Windows shortcut checks also require the GUI companion of the installed TTY executable.
 
 ```sh
-dotnet test KanataGui.slnx
-dotnet run --project tests/KanataGui.Checks
+dotnet test KanataStudio.slnx
+dotnet run --project tests/KanataStudio.Checks
 ```
 
 Both commands run the console harness. To supply a parser outside `PATH`, set `KANATA_TEST_EXECUTABLE` to the full path of a Kanata TTY executable, or pass the path after `--` when running the console harness directly. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable.
@@ -239,7 +239,7 @@ The native preservation tests edit saved workstation and text-editing fixtures t
 
 Physical layout tests compare the shipped JSON with the embedded presets, round-trip geometry and legends, and check custom layout discovery, import, and validation in temporary directories. The headless suite imports the documented Corne-style example and checks the cap positions and the profile text.
 
-The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
+The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataStudio.Checks/Screenshots/KanataStudio.Screenshots.csproj`.
 
 ## Repository guide
 
@@ -248,11 +248,11 @@ The Avalonia window owns the active immutable `Keymap`, selected layer, saved-te
 | Directory | Responsibility |
 | --- | --- |
 | `layouts/` | Shipped JSON physical keyboard layouts |
-| `src/KanataGui.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
-| `src/KanataGui/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
-| `src/KanataGui/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
-| `tests/KanataGui.Checks/` | Document, parser, file handling, and Avalonia integration checks |
-| `tests/KanataGui.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
+| `src/KanataStudio.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
+| `src/KanataStudio/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
+| `src/KanataStudio/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
+| `tests/KanataStudio.Checks/` | Document, parser, file handling, and Avalonia integration checks |
+| `tests/KanataStudio.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
 
 The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](docs/HANDOFF.md)
 

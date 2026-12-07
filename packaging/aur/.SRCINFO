@@ -29,8 +29,8 @@ pkgbase = kanata-studio-git
 	source = io.github.helldio.KanataStudio.desktop
 	source = io.github.helldio.KanataStudio.metainfo.xml
 	sha256sums = SKIP
-	sha256sums = 016952ea5cb79c4b9bbcad2c03f6fd554ff7631112f4d6275cf73ff90f68ddd2
-	sha256sums = 35a09e836e3e9efb9cf812b80b98a752e46a053b55bab4585f3ed04d6b57dc89
+	sha256sums = 1be2c2fbc989c5b3637a66fa8c1a61c90703bd197b6022db1071a34fb57df899
+	sha256sums = ac9e285db4ef07b07c519d493b0286579527b360a4ac4fbd1f18b09a1ce1be51
 	sha256sums = 59357970ecb0bfc3f201aab49386a9bdcb68ab951a9bdc8ed4bf103130f487d8
 
 pkgname = kanata-studio-git

@@ -1,2 +1,2 @@
 #!/bin/sh
-exec /usr/lib/kanata-studio/KanataGui "$@"
+exec /usr/lib/kanata-studio/KanataStudio "$@"

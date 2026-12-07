@@ -6,8 +6,8 @@ import shutil
 import sys
 
 repo, publish = map(pathlib.Path, sys.argv[1:])
-assets = json.loads((repo / 'src/KanataGui/obj/project.assets.json').read_text())
-deps = json.loads((publish / 'KanataGui.deps.json').read_text())
+assets = json.loads((repo / 'src/KanataStudio/obj/project.assets.json').read_text())
+deps = json.loads((publish / 'KanataStudio.deps.json').read_text())
 notices = publish / 'Third-party notices'
 shutil.copytree(repo / 'packaging/windows/notices', notices)
 for name, library in deps['libraries'].items():

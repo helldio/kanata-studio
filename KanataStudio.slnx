@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/KanataStudio.Core/KanataStudio.Core.csproj" />
+  <Project Path="src/KanataStudio/KanataStudio.csproj" />
+  <Project Path="src/KanataStudio/Startup/KanataStudio.Startup.csproj" />
+  <Project Path="tests/KanataStudio.Checks/KanataStudio.Checks.csproj" />
+  <Project Path="tests/KanataStudio.Checks/Screenshots/KanataStudio.Screenshots.csproj" />
+  <Project Path="tests/KanataStudio.Checks/Synthetic/KanataStudio.Synthetic.csproj" />
+</Solution>

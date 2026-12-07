@@ -1,0 +1,366 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using KanataStudio.Core;
+using Xunit;
+
+namespace KanataStudio.Screenshots;
+
+public sealed partial class DialogFlowTests
+{
+    private const string Source = ";; original profile\r\n(defsrc a s d f)\r\n" +
+        "(deflayer base a s d f)\r\n(deflayer nav _ _ _ _)\r\n";
+
+    [AvaloniaFact]
+    public async Task BindingRejectsMalformedSourceAndCommitsNestedShortcut()
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source);
+        var dialog = new BindingDialog(document, 1, 1);
+        var outcome = host.Show(dialog);
+        dialog.FindControl<Expander>("NativeEditor")!.IsExpanded = true;
+        SetText(dialog.FindControl<TextBox>("ActionBox")!, "(multi");
+        Invalid(dialog, "ApplyButton", "Error", "Missing closing parenthesis");
+        ScreenshotHelper.Capture(dialog, "25-binding-validation.png");
+        Assert.Same(document, dialog.Document);
+        SetText(dialog.FindControl<TextBox>("ActionBox")!, "s");
+        Click(dialog, dialog.FindControl<Button>("Choose")!);
+        var picker = Assert.IsType<ActionEditor>(Assert.Single(dialog.OwnedWindows));
+        ClickKey(picker, "d");
+        Click(picker, Button(picker, "LCtrl"));
+        Click(picker, Button(picker, "LShift"));
+        Preview(picker, "C-S-d");
+        Click(picker, Apply(picker));
+        await WaitUntil(() => dialog.FindControl<TextBox>("ActionBox")!.Text == "C-S-d");
+        Preview(dialog, "C-S-d");
+        Click(dialog, Apply(dialog));
+        Assert.True(await outcome);
+        Assert.Equal(Source.Replace("nav _ _ _ _", "nav _ C-S-d _ _"), dialog.Document.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task CannotDeleteOnlyLayer()
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Create();
+        var dialog = new AddLayerDialog(document, 0, LayerOperation.Delete);
+        var outcome = host.Show(dialog);
+        Invalid(dialog, "ApplyButton", "Error", "Keep at least one layer");
+        Click(dialog, Button(dialog, "Cancel"));
+        Assert.False(await outcome);
+        Assert.Same(document, dialog.Document);
+    }
+
+    [AvaloniaFact]
+    public async Task AliasLibraryStagesCreationAndCancellation()
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source).AddAlias("existing", "esc");
+        var library = new ProfileEditors(document, DefinitionGroup.Aliases);
+        var outcome = host.Show(library);
+        Preview(library, "esc");
+        Click(library, Button(library, "Create alias…"));
+        var editor = Assert.IsType<AliasEditor>(Assert.Single(library.OwnedWindows));
+        Invalid(editor, null, "DraftError", "Enter one unquoted name");
+        var name = Editable(editor);
+        SetText(name, "existing");
+        Invalid(editor, null, "DraftError", "unique alias name");
+        SetText(name, "new-alias");
+        Click(editor, Button(editor, "esc"));
+        var picker = Assert.IsType<ActionEditor>(Assert.Single(editor.OwnedWindows));
+        SelectMode(picker, "Unicode");
+        Invalid(picker, null, "DraftError", "printable characters");
+        SetText(Editable(picker), "é");
+        Preview(picker, "(unicode \"é\")");
+        Click(picker, Apply(picker));
+        await WaitUntil(() => editor.Result == "(defalias new-alias (unicode \"é\"))");
+        Preview(editor, "(defalias new-alias (unicode \"é\"))");
+        Click(editor, Apply(editor));
+        await WaitUntil(() => library.Document.Aliases.Count == 2);
+        Preview(library, "(unicode \"é\")");
+        Click(library, Apply(library));
+        Assert.True(await outcome);
+        Assert.Equal(document.Text + "\r\n(defalias new-alias (unicode \"é\"))\r\n", library.Document.Text);
+
+        var cancelled = new ProfileEditors(library.Document, DefinitionGroup.Aliases);
+        var cancel = host.Show(cancelled);
+        Click(cancelled, Button(cancelled, "Create alias…"));
+        var abandoned = Assert.IsType<AliasEditor>(Assert.Single(cancelled.OwnedWindows));
+        SetText(Editable(abandoned), "discarded");
+        Click(abandoned, Button(abandoned, "Cancel"));
+        Assert.Same(library.Document, cancelled.Document);
+        Click(cancelled, Button(cancelled, "Cancel"));
+        Assert.False(await cancel);
+    }
+
+    [AvaloniaFact]
+    public async Task ChordLibraryCreatesEditsAndDeletesChord()
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source);
+        var library = new ProfileEditors(document, DefinitionGroup.Chords);
+        var outcome = host.Show(library);
+        Assert.Equal("Chords", library.Title);
+        Assert.False(Button(library, "Edit…").IsEnabled);
+        Click(library, Button(library, "Create chord…"));
+        var editor = Assert.IsType<ChordEditor>(Assert.Single(library.OwnedWindows));
+        Assert.Equal("Create chord", editor.Title);
+        Invalid(editor, null, "DraftError", "at least two different chord keys");
+        ClickKey(editor, "a");
+        Invalid(editor, null, "DraftError", "at least two different chord keys");
+        ClickKey(editor, "s");
+        SetText(Editable(editor, "40"), "0");
+        Invalid(editor, null, "DraftError", "whole number");
+        SetText(Editable(editor, "0"), "51");
+        SelectMode(editor, "all-released");
+        Click(editor, Button(editor, "nav"));
+        Preview(editor, "(defchordsv2\r\n  (a s) esc 51 all-released (nav)\r\n)");
+        Click(editor, Apply(editor));
+        await WaitUntil(() => library.Document.Chords.Count == 1);
+        Assert.True(library.Document.ConcurrentTapHold);
+        Assert.Contains(Source, library.Document.Text);
+        Preview(library, "(a s) esc 51 all-released (nav)");
+
+        Click(library, Button(library, "Edit…"));
+        editor = Assert.IsType<ChordEditor>(Assert.Single(library.OwnedWindows));
+        Assert.Equal("Edit chord", editor.Title);
+        SetText(Editable(editor, "51"), "75");
+        Preview(editor, "(a s) esc 75 all-released (nav)");
+        Click(editor, Apply(editor));
+        await WaitUntil(() => library.Document.Chords.Single().Timeout == "75");
+        Click(library, Apply(library));
+        Assert.True(await outcome);
+        Assert.Equal(new[] { "(a s)", "esc", "75", "all-released", "(nav)" }, library.Document.Chords.Single().Fields);
+
+        var remove = new ProfileEditors(library.Document, DefinitionGroup.Chords);
+        var removal = host.Show(remove);
+        Click(remove, Button(remove, "Delete"));
+        Assert.Empty(remove.Document.Chords);
+        Assert.True(remove.Document.ConcurrentTapHold);
+        Assert.False(Button(remove, "Edit…").IsEnabled);
+        Click(remove, Apply(remove));
+        Assert.True(await removal);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Add", "extra")]
+    [InlineData("Duplicate", "backup")]
+    [InlineData("Rename", "renamed")]
+    [InlineData("Delete", "")]
+    public async Task LayerDialogsApplyEditsAndPreserveReferences(string operation, string name)
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source.Replace("base a", "base (layer-while-held nav)"));
+        var kind = Enum.Parse<LayerOperation>(operation);
+        var dialog = new AddLayerDialog(document, 1, kind);
+        var outcome = host.Show(dialog);
+        if (kind != LayerOperation.Delete)
+        {
+            var layerName = dialog.FindControl<TextBox>("LayerName")!;
+            SetText(layerName, "");
+            Invalid(dialog, "ApplyButton", "Error", "unquoted name");
+            SetText(layerName, "base");
+            Invalid(dialog, "ApplyButton", "Error", "already exists");
+            SetText(layerName, name);
+            if (kind == LayerOperation.Add) dialog.FindControl<ComboBox>("TemplateChoice")!.SelectedIndex = 1;
+        }
+        Assert.Same(document, dialog.Document);
+        Click(dialog, dialog.FindControl<Button>("ApplyButton")!);
+        Assert.True(await outcome);
+        Assert.StartsWith(";; original profile\r\n(defsrc a s d f)\r\n", dialog.Document.Text);
+        Assert.Equal(kind switch
+        {
+            LayerOperation.Add => new[] { "base", "nav", "extra" },
+            LayerOperation.Duplicate => ["base", "nav", "backup"],
+            LayerOperation.Rename => ["base", "renamed"],
+            _ => ["base"]
+        }, dialog.Document.LayerNames);
+        Assert.Equal(kind switch
+        {
+            LayerOperation.Rename => "(layer-while-held renamed)",
+            LayerOperation.Delete => "(layer-while-held base)",
+            _ => "(layer-while-held nav)"
+        }, dialog.Document.Binding(0, 0));
+        if (kind is LayerOperation.Add or LayerOperation.Duplicate)
+            Assert.Equal(kind == LayerOperation.Add ? "(layer-while-held nav)" : "_", dialog.Document.Binding(2, 0));
+    }
+
+    [AvaloniaFact]
+    public async Task SettingsBlockInvalidValueAndStageNestedSourceUntilApply()
+    {
+        using var host = new DialogHost();
+        var runtime = new SourceProbe(host.DirectoryPath);
+        var document = Keymap.Parse(Source);
+        var dialog = new ProfileSettingsDialog(document, "probe", host.ProfilePath, runtime);
+        var outcome = host.Show(dialog);
+        SetText(Find<TextBox>(dialog, "SearchSettings"), "sequence-timeout");
+        var value = Find<TextBox>(dialog, "SettingValue");
+        SetText(value, "0");
+        Invalid(dialog, null, "SettingsError", "whole number from 1");
+        ScreenshotHelper.Capture(dialog, "26-settings-validation.png");
+        SetText(value, "250");
+        Assert.True(Apply(dialog).IsEnabled);
+        Click(dialog, Find<Button>(dialog, "EditProfileSource"));
+        var source = Assert.IsType<NativeProfileDialog>(Assert.Single(dialog.OwnedWindows));
+        var input = Find<TextBox>(source, "NativeProfileSource");
+        Assert.Equal("250", Keymap.Parse(input.Text!).ConfigOptions()["sequence-timeout"]);
+        SetText(input, input.Text + ";; nested source edit\r\n");
+        Click(source, Find<Button>(source, "ApplySource"));
+        await WaitUntil(() => !source.IsVisible);
+        Assert.Same(document, dialog.Document);
+        Click(dialog, Apply(dialog));
+        Assert.True(await outcome);
+        Assert.Equal("250", dialog.Document.ConfigOptions()["sequence-timeout"]);
+        Assert.Contains(Source, dialog.Document.Text);
+        Assert.EndsWith(";; nested source edit\r\n", dialog.Document.Text);
+        Assert.Single(runtime.Checked);
+    }
+
+    [AvaloniaFact]
+    public async Task SourceChecksDraftShowsDiagnosticsAndCommitsOnlyAcceptedText()
+    {
+        using var host = new DialogHost();
+        var runtime = new SourceProbe(host.DirectoryPath);
+        var document = Keymap.Parse(Source);
+        var dialog = new NativeProfileDialog(document, "probe", host.ProfilePath, runtime);
+        var outcome = host.Show(dialog);
+        var input = Find<TextBox>(dialog, "NativeProfileSource");
+        var validate = Find<Button>(dialog, "ValidateSource");
+        var apply = Find<Button>(dialog, "ApplySource");
+        SetText(input, "(defsrc");
+        Invalid(dialog, "ApplySource", "SourceDiagnostics", "Missing closing parenthesis");
+        string rejected = Source.Replace("base a", "base invalid-probe-action");
+        SetText(input, rejected);
+        Click(dialog, validate);
+        await WaitUntil(() => validate.IsEnabled && runtime.Checked.Count == 1);
+        Invalid(dialog, "ApplySource", "SourceDiagnostics", "Kanata exit 1");
+        ScreenshotHelper.Capture(dialog, "27-source-validation.png");
+        Assert.Same(document, dialog.Document);
+        string valid = Source.Replace("base a", "base C-z");
+        SetText(input, valid);
+        Click(dialog, validate);
+        await WaitUntil(() => validate.IsEnabled && runtime.Checked.Count == 2);
+        Assert.Contains("Kanata exit 0", Find<TextBlock>(dialog, "SourceDiagnostics").Text);
+        Click(dialog, apply);
+        Assert.True(await outcome.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(valid, dialog.Document.Text);
+        Assert.Equal(new[] { rejected, valid, valid }, runtime.Checked);
+        Assert.Empty(Directory.GetFiles(host.DirectoryPath));
+    }
+
+    private sealed class SourceProbe(string directory) : IKanataRuntimeService
+    {
+        public List<string> Checked { get; } = [];
+        public string? FindExecutable() => "probe";
+        public string ResolveSelectedExecutable(string path) => path;
+        public Keymap PrepareBindingEdit(Keymap current, Keymap edited) => edited;
+        public Task<KanataRun> StartAsync(Keymap document, string? path, string executable, KanataRun? replace = null) =>
+            throw new InvalidOperationException("Source validation must never launch a remapper.");
+
+        public async Task<ParserResult> CheckAsync(string executable, string path)
+        {
+            Assert.Equal("probe", executable);
+            Assert.Equal(directory, Path.GetDirectoryName(path));
+            string text = await File.ReadAllTextAsync(path);
+            Checked.Add(text);
+            return text.Contains("invalid-probe-action", StringComparison.Ordinal)
+                ? new(1, "Unknown key/action: invalid-probe-action") : new(0, "config file is valid");
+        }
+    }
+
+    private static IEnumerable<T> Visible<T>(Window window) where T : Control =>
+        window.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
+
+    private static T Find<T>(Window window, string name) where T : Control =>
+        Assert.Single(Visible<T>(window), control => control.Name == name);
+
+    private static Button Button(Window window, string caption) =>
+        Assert.Single(Visible<Button>(window), button => button.Tag == null && Equals(button.Content, caption));
+
+    private static Button Apply(Window window) => Button(window, "_Apply");
+
+    private static TextBox Editable(Window window, string? value = null) =>
+        Assert.Single(Visible<TextBox>(window), box => !box.IsReadOnly && (value == null || box.Text == value));
+
+    private static void SetText(TextBox input, string text)
+    {
+        input.Text = text;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void SelectMode(Window window, string caption)
+    {
+        var radio = Assert.IsType<RadioButton>(Button(window, caption));
+        Click(window, radio);
+        Assert.True(radio.IsChecked);
+    }
+
+    private static void ClickKey(Window window, string name) =>
+        Click(window, Visible<ToggleButton>(window).First(button => Equals(button.Tag, name)));
+
+    private static void Click(Window window, Control target)
+    {
+        Assert.True(target.IsEffectivelyEnabled);
+        target.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window);
+        Assert.NotNull(point);
+        window.MouseDown(point.Value, MouseButton.Left);
+        window.MouseUp(point.Value, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Preview(Window window, string expected)
+    {
+        var preview = Assert.Single(Visible<Expander>(window), control => Equals(control.Header, "Kanata preview"));
+        preview.IsExpanded = true;
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.Equal(expected, Assert.IsType<TextBox>(preview.Content).Text);
+        LayoutAuditor.AssertFits(window, window.Title ?? "expanded preview");
+    }
+
+    private static void Invalid(Window window, string? applyName, string errorName, string message)
+    {
+        Assert.False((applyName == null ? Apply(window) : Find<Button>(window, applyName)).IsEffectivelyEnabled);
+        Assert.Contains(message, Find<TextBlock>(window, errorName).Text);
+        LayoutAuditor.AssertFits(window, window.Title ?? "invalid dialog");
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition()) await Task.Delay(20, timeout.Token);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private sealed class DialogHost : IDisposable
+    {
+        private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("Kanata dialog é ");
+        private readonly Window _owner = new();
+        public string DirectoryPath => _folder.FullName;
+        public string ProfilePath => Path.Combine(DirectoryPath, "test profile.kbd");
+
+        public DialogHost() => _owner.Show();
+
+        public Task<bool> Show(Window dialog)
+        {
+            var result = dialog.ShowDialog<bool>(_owner);
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            return result.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        public void Dispose()
+        {
+            _owner.Close();
+            _folder.Delete(recursive: true);
+        }
+    }
+}
