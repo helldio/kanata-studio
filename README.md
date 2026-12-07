@@ -73,6 +73,8 @@ Before the first overwrite of each profile in a Studio session, **Save** and **E
 
 Invalid action syntax and invalid or duplicate layer names show an inline message and disable the dialog's commit button until corrected.
 
+Press **Esc** to leave the current dialog without applying its draft, including while editing a text field. In nested editors, Esc returns to the parent dialog. In the main window, Esc closes the application through the normal close workflow: unsaved profile edits require confirmation, and Studio stops any Kanata process owned by the current session. Pressing Esc in the discard confirmation cancels closing and returns to the profile.
+
 ### Keyboard view and layers
 
 **Physical layout** arranges the keys from the file's `defsrc`. Unmapped keys appear on dimmer keycaps. Click one and apply a binding to insert it in visual order, from top to bottom and left to right. Each other layer receives the key's identity action at the same position. Studio includes ANSI 60%, ANSI 65%, ANSI 75% / ThinkPad, ANSI TKL (80%), ANSI Full-size (100%), ABNT2 / ISO, ABNT2 75%, ABNT2 Full-size (100%), ThinkPad ABNT, and Split / Ortho Grid. Opening a profile with ISO and numpad keys selects **ABNT2 Full-size (100%)**. With ISO keys alone it selects **ABNT2 / ISO**.

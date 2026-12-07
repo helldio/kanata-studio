@@ -21,6 +21,50 @@ namespace KanataStudio.Screenshots;
 public sealed class MainWindowScreenshotTests
 {
     [AvaloniaFact]
+    public void EscapeClosesTheUnmodifiedMainWindow()
+    {
+        using var studio = new StudioWindow();
+        Control<ComboBox>(studio.Window, "Layers").Focus();
+        studio.Window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(studio.Window.IsVisible);
+    }
+
+    [AvaloniaFact]
+    public async Task EscapePreservesUnsavedEditsWhenTheCloseConfirmationIsCancelled()
+    {
+        var original = ChecksProgram.CompactProfile();
+        using var studio = new StudioWindow(original);
+        var window = studio.Window;
+        try
+        {
+            var key = Control<Grid>(window, "Keyboard").Children.OfType<Button>().First(button => Equals(button.Tag, 0));
+            PointerClick(window, key);
+            PointerClick(window, Control<Button>(window, "EditBindingButton"));
+            var binding = Assert.Single(window.OwnedWindows.OfType<BindingDialog>());
+            Control<TextBox>(binding, "ActionBox").Text = "C-c";
+            PointerClick(binding, Control<Button>(binding, "ApplyButton"));
+            await WaitUntilAsync(() => window.OwnedWindows.Count == 0);
+            Assert.Contains('*', window.Title!);
+
+            window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            var confirmation = Assert.Single(window.OwnedWindows);
+            Assert.Equal("Unsaved changes", confirmation.Title);
+            confirmation.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
+            await WaitUntilAsync(() => window.OwnedWindows.Count == 0);
+            Assert.True(window.IsVisible);
+            Assert.Contains('*', window.Title!);
+            Assert.Equal("C-c", binding.Document.Binding(0, 0));
+        }
+        finally
+        {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.ShowDocument(original, null);
+        }
+    }
+
+    [AvaloniaFact]
     public void InitialLayoutShowsKeyboardAndPalette()
     {
         using var studio = new StudioWindow(height: 760);

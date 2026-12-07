@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Media;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 
 namespace KanataStudio;
 
@@ -14,6 +16,12 @@ public class StudioDialog : Window
         {
             if (e.Source is Button { IsCancel: true }) Close(false);
         });
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || OwnedWindows.Count > 0) return;
+            e.Handled = true;
+            Close(false);
+        }, RoutingStrategies.Tunnel);
     }
 
     protected override Type StyleKeyOverride => typeof(Window);
@@ -32,7 +40,9 @@ public class StudioDialog : Window
         panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         panel.Children.Add(buttons);
-        buttons.Children.Add(new Button { Content = "Cancel", IsCancel = true, IsDefault = true });
+        var cancel = new Button { Content = "Cancel", IsCancel = true, IsDefault = true };
+        buttons.Children.Add(cancel);
+        dialog.Opened += (_, _) => cancel.Focus();
         EditorDialog.Command(buttons, action, () => dialog.Close(true));
         return dialog.ShowDialog<bool>(owner);
     }

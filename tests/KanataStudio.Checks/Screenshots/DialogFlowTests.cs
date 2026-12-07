@@ -17,6 +17,83 @@ public sealed partial class DialogFlowTests
         "(deflayer base a s d f)\r\n(deflayer nav _ _ _ _)\r\n";
 
     [AvaloniaFact]
+    public async Task EscapeCancelsOnlyTheNestedActionDraft()
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source);
+        var binding = new BindingDialog(document, 0, 0);
+        var outcome = host.Show(binding);
+        Click(binding, binding.FindControl<Button>("Choose")!);
+        var picker = Assert.IsType<ActionEditor>(Assert.Single(binding.OwnedWindows));
+        ClickKey(picker, "d");
+        picker.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
+        await WaitUntil(() => binding.OwnedWindows.Count == 0);
+        Assert.True(binding.IsVisible);
+        Assert.Equal("a", Editable(binding).Text);
+        Assert.Same(document, binding.Document);
+        Editable(binding).Focus();
+        binding.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.False(await outcome);
+        Assert.Same(document, binding.Document);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("binding")]
+    [InlineData("action")]
+    [InlineData("alias")]
+    [InlineData("chord")]
+    [InlineData("library")]
+    [InlineData("layer")]
+    [InlineData("settings")]
+    [InlineData("source")]
+    [InlineData("login")]
+    [InlineData("about")]
+    public async Task EscapeClosesEveryDialogWithAControlFocused(string screen)
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source);
+        StudioDialog dialog = screen switch
+        {
+            "binding" => new BindingDialog(document, 0, 0),
+            "action" => new ActionEditor(document, "a"),
+            "alias" => new AliasEditor(document, null),
+            "chord" => new ChordEditor(document, null),
+            "library" => new ProfileEditors(document, DefinitionGroup.Chords),
+            "layer" => new AddLayerDialog(document),
+            "settings" => new ProfileSettingsDialog(document),
+            "source" => new NativeProfileDialog(document),
+            "login" => new LoginDialog(new LoginStartup(OperatingSystem.IsWindows() ? LoginPlatform.Windows : LoginPlatform.Linux,
+                host.DirectoryPath), null, null),
+            "about" => new AboutDialog(),
+            _ => throw new ArgumentOutOfRangeException(nameof(screen))
+        };
+        var outcome = host.Show(dialog);
+        var input = Visible<TextBox>(dialog).FirstOrDefault(box => !box.IsReadOnly && box.IsEffectivelyEnabled);
+        if (input != null)
+        {
+            if (screen is "binding" or "alias" or "source") SetText(input, "(unfinished draft");
+            input.Focus();
+            Assert.True(input.IsFocused);
+        }
+        else Visible<Button>(dialog).First(button => button.IsEffectivelyEnabled).Focus();
+        dialog.KeyPressQwerty(Avalonia.Input.PhysicalKey.Escape, RawInputModifiers.None);
+        Assert.False(await outcome);
+        Assert.False(dialog.IsVisible);
+        Assert.Empty(host.ActiveDialogs);
+        var edited = dialog switch
+        {
+            BindingDialog binding => binding.Document,
+            EditorDialog editor => editor.Document,
+            ProfileEditors library => library.Document,
+            AddLayerDialog layer => layer.Document,
+            ProfileSettingsDialog settings => settings.Document,
+            NativeProfileDialog source => source.Document,
+            _ => document
+        };
+        Assert.Same(document, edited);
+    }
+
+    [AvaloniaFact]
     public async Task BindingRejectsMalformedSourceAndCommitsNestedShortcut()
     {
         using var host = new DialogHost();
@@ -441,6 +518,7 @@ public sealed partial class DialogFlowTests
         public DialogHost() => _owner.Show();
 
         public Window ActiveDialog => Assert.Single(_owner.OwnedWindows);
+        public IReadOnlyList<Window> ActiveDialogs => _owner.OwnedWindows;
 
         public Task<Keymap?> ShowDefinitions(Keymap document, DefinitionGroup group)
         {
