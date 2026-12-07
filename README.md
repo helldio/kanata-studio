@@ -169,7 +169,7 @@ To change the setting, open **Settings** and choose **Profile Settings…**. Und
 
 ## Advanced actions
 
-In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. Choose an entry to edit it, or create a named action to assign to a key. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
+In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. When **Chords**, **Tap-Dance**, or **Overrides** has no entries, its palette button opens the creation dialog directly. **Apply** adds the first item to the profile draft; **Cancel** leaves the profile unchanged. Once an item exists, the button opens the list so you can edit it or create more. Tap-dance and override creation ask for an alias name and start with the corresponding action; click that action to customize it with the visual picker. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
 
 | Picker | Controls |
 | --- | --- |

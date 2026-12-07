@@ -176,6 +176,69 @@ public sealed partial class DialogFlowTests
     }
 
     [AvaloniaTheory]
+    [InlineData("Chords")]
+    [InlineData("TapDance")]
+    [InlineData("Overrides")]
+    public async Task EmptyDefinitionGroupOpensCreationAndCommitsWithoutLibrary(string groupName)
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source).AddAlias("copy", "C-c");
+        var group = Enum.Parse<DefinitionGroup>(groupName);
+        var cancelled = host.ShowDefinitions(document, group);
+        var creation = Assert.IsAssignableFrom<EditorDialog>(host.ActiveDialog);
+        Click(creation, Button(creation, "Cancel"));
+        Assert.Null(await cancelled);
+        Assert.Same(document, creation.Document);
+
+        var outcome = host.ShowDefinitions(document, group);
+        creation = Assert.IsAssignableFrom<EditorDialog>(host.ActiveDialog);
+        if (group == DefinitionGroup.Chords)
+        {
+            Assert.IsType<ChordEditor>(creation);
+            Assert.False(Apply(creation).IsEnabled);
+            ClickKey(creation, "a");
+            ClickKey(creation, "s");
+        }
+        else
+        {
+            Assert.IsType<AliasEditor>(creation);
+            SetText(Editable(creation), "new-action");
+        }
+        ScreenshotHelper.Capture(creation, $"38-direct-create-{groupName.ToLowerInvariant()}.png");
+        Click(creation, Apply(creation));
+        var edited = Assert.IsType<Keymap>(await outcome);
+        Assert.Contains(";; original profile\r\n", edited.Text);
+        Assert.Equal("C-c", edited.Aliases.Single(alias => alias.Name == "copy").Action);
+        if (group == DefinitionGroup.Chords)
+            Assert.Equal(new[] { "a", "s" }, Assert.Single(edited.Chords).Keys);
+        else
+            Assert.Equal(group == DefinitionGroup.TapDance ? "(tap-dance 200 (a b))" : "(fork a b (lsft))",
+                edited.Aliases.Single(alias => alias.Name == "new-action").Action);
+
+        var reopen = host.ShowDefinitions(edited, group);
+        var library = Assert.IsType<ProfileEditors>(host.ActiveDialog);
+        Assert.True(Button(library, "Edit…").IsEnabled);
+        Click(library, Button(library, "Cancel"));
+        Assert.Null(await reopen);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("TapDance", "(tap-dance 200 (a b))")]
+    [InlineData("Overrides", "(fork a b (lsft))")]
+    [InlineData("Macros", "a")]
+    [InlineData("Aliases", "a")]
+    public async Task DefinitionLibraryRetainsDirectBindingsAndOtherEmptyGroups(string groupName, string action)
+    {
+        using var host = new DialogHost();
+        var document = Keymap.Parse(Source).Assign(0, 0, action);
+        var outcome = host.ShowDefinitions(document, Enum.Parse<DefinitionGroup>(groupName));
+        var library = Assert.IsType<ProfileEditors>(host.ActiveDialog);
+        Assert.Equal(groupName is "TapDance" or "Overrides", Button(library, "Edit…").IsEnabled);
+        Click(library, Button(library, "Cancel"));
+        Assert.Null(await outcome);
+    }
+
+    [AvaloniaTheory]
     [InlineData("Add", "extra")]
     [InlineData("Duplicate", "backup")]
     [InlineData("Rename", "renamed")]
@@ -376,6 +439,16 @@ public sealed partial class DialogFlowTests
         public string ProfilePath => Path.Combine(DirectoryPath, "test profile.kbd");
 
         public DialogHost() => _owner.Show();
+
+        public Window ActiveDialog => Assert.Single(_owner.OwnedWindows);
+
+        public Task<Keymap?> ShowDefinitions(Keymap document, DefinitionGroup group)
+        {
+            var result = ProfileEditors.ShowEditorAsync(_owner, document, group);
+            Dispatcher.UIThread.RunJobs();
+            ActiveDialog.UpdateLayout();
+            return result.WaitAsync(TimeSpan.FromSeconds(10));
+        }
 
         public Task<bool> Show(Window dialog)
         {

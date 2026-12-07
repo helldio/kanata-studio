@@ -445,9 +445,9 @@ public partial class MainWindow : Window
         try
         {
             var group = Enum.Parse<DefinitionGroup>((string)((Button)sender!).Tag!);
-            var editor = new ProfileEditors(_document, group);
-            if (await editor.ShowDialog<bool>(this) != true) return;
-            ApplyBindingEdits(editor.Document);
+            var document = await ProfileEditors.ShowEditorAsync(this, _document, group);
+            if (document == null) return;
+            ApplyBindingEdits(document);
             DrawKeyboard();
             RefreshInspector();
             RefreshState();

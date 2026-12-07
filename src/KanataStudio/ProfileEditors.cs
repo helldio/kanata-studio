@@ -74,6 +74,32 @@ internal sealed class ProfileEditors : StudioDialog
 
     public Keymap Document { get; private set; }
 
+    internal static async Task<Keymap?> ShowEditorAsync(Window owner, Keymap document, DefinitionGroup group)
+    {
+        if (group is DefinitionGroup.Chords or DefinitionGroup.TapDance or DefinitionGroup.Overrides &&
+            !List(document, group).Any())
+        {
+            var creation = CreateDefinition(document, group);
+            return await creation.ShowDialog<bool>(owner) == true ? creation.Document : null;
+        }
+
+        var library = new ProfileEditors(document, group);
+        return await library.ShowDialog<bool>(owner) == true ? library.Document : null;
+    }
+
+    private static EditorDialog CreateDefinition(Keymap document, DefinitionGroup group)
+    {
+        if (group == DefinitionGroup.Chords) return new ChordEditor(document, null);
+        string seed = group switch
+        {
+            DefinitionGroup.TapDance => "(tap-dance 200 (a b))",
+            DefinitionGroup.Macros => "(macro a)",
+            DefinitionGroup.Overrides => "(fork a b (lsft))",
+            _ => "esc"
+        };
+        return new AliasEditor(document, null, initialAction: seed);
+    }
+
     internal ProfileEditors(Keymap document, DefinitionGroup group)
     {
         Document = document;
@@ -95,7 +121,7 @@ internal sealed class ProfileEditors : StudioDialog
         layout.Children.Add(entries);
         void Reload(int index)
         {
-            entries.ItemsSource = List(group).ToArray();
+            entries.ItemsSource = List(Document, group).ToArray();
             entries.SelectedIndex = Math.Min(Math.Max(0, index), entries.Items.Count - 1);
         }
         async Task EditAsync(bool create)
@@ -111,15 +137,9 @@ internal sealed class ProfileEditors : StudioDialog
             }
             else
             {
-                string seed = group switch
-                {
-                    DefinitionGroup.TapDance => "(tap-dance 200 (a b))",
-                    DefinitionGroup.Macros => "(macro a)",
-                    DefinitionGroup.Overrides => "(fork a b (lsft))",
-                    _ => "esc"
-                };
-                EditorDialog dialog = group == DefinitionGroup.Chords ? new ChordEditor(Document, create ? null : entry!.Index) :
-                    new AliasEditor(Document, create ? null : Document.Aliases[entry!.Index], initialAction: seed);
+                EditorDialog dialog = create ? CreateDefinition(Document, group) :
+                    group == DefinitionGroup.Chords ? new ChordEditor(Document, entry!.Index) :
+                    new AliasEditor(Document, Document.Aliases[entry!.Index]);
                 if (await dialog.ShowDialog<bool>(this) != true) return;
                 Document = dialog.Document;
                 if (create && dialog is AliasEditor alias)
@@ -156,20 +176,20 @@ internal sealed class ProfileEditors : StudioDialog
         Selection();
     }
 
-    private IEnumerable<Entry> List(DefinitionGroup group)
+    private static IEnumerable<Entry> List(Keymap document, DefinitionGroup group)
     {
         if (group == DefinitionGroup.Chords)
         {
-            var chords = Document.Chords;
+            var chords = document.Chords;
             for (int i = 0; i < chords.Count; i++)
             {
                 var c = chords[i];
-                yield return new($"{string.Join(" + ", c.Keys)}   →   {c.Action}   ·   {c.Timeout} ms", Document.ChordText(i), i);
+                yield return new($"{string.Join(" + ", c.Keys)}   →   {c.Action}   ·   {c.Timeout} ms", document.ChordText(i), i);
             }
             yield break;
         }
         string badge = group switch { DefinitionGroup.TapDance => "TD", DefinitionGroup.Macros => "M", _ => "OVR" };
-        var aliases = Document.Aliases;
+        var aliases = document.Aliases;
         for (int i = 0; i < aliases.Count; i++)
         {
             var alias = aliases[i];
@@ -177,12 +197,12 @@ internal sealed class ProfileEditors : StudioDialog
                 yield return new($"@{alias.Name}   →   {alias.Action}", alias.Action, i);
         }
         if (group == DefinitionGroup.Aliases) yield break;
-        for (int layer = 0; layer < Document.LayerNames.Count; layer++)
-            for (int key = 0; key < Document.Keys.Count; key++)
+        for (int layer = 0; layer < document.LayerNames.Count; layer++)
+            for (int key = 0; key < document.Keys.Count; key++)
             {
-                var action = Document.Binding(layer, key);
+                var action = document.Binding(layer, key);
                 if (Keymap.ActionBadge(action) == badge)
-                    yield return new($"{Document.LayerNames[layer]} / {Document.Keys[key].Name}   →   {action}", action, key, layer);
+                    yield return new($"{document.LayerNames[layer]} / {document.Keys[key].Name}   →   {action}", action, key, layer);
             }
     }
 }
