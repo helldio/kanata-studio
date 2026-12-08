@@ -6,16 +6,17 @@ For a resumed session, read `docs/HANDOFF.md` for the verified baseline, origina
 
 ## Project boundaries
 
-- Keep document parsing, keyboard geometry, and configuration edits in `src/KanataGui.Core`. This project must build without Windows APIs.
-- Put Avalonia views, runtime services, and per-user logon integration in `src/KanataGui`. Keep platform-specific launch behavior behind `IKanataRuntimeService`.
-- Keep repeatable checks in `tests/KanataGui.Checks`. Exercise the same document and runtime code used by the editor. Use a temporary directory for profiles and shortcuts.
+- Keep document parsing, keyboard geometry, and configuration edits in `src/KanataStudio.Core`. This project must build without Windows APIs.
+- Put Avalonia views, runtime services, and per-user logon integration in `src/KanataStudio`. Keep platform-specific launch behavior behind `IKanataRuntimeService`.
+- Keep repeatable checks in `tests/KanataStudio.Checks`. Exercise the same document and runtime code used by the editor. Use a temporary directory for profiles and shortcuts.
 - Use framework APIs where practical. Introduce a dependency only when its benefit justifies distributing and maintaining it.
+- Every application screen and dialog must support Escape to leave the current screen immediately after opening, without requiring a click, Tab, or focus on a child control. In modal editors, Escape cancels only the current draft and returns to the parent without applying changes. In the main window, Escape uses the normal close workflow, including confirmation for unsaved changes and cleanup of the owned Kanata process. Keep this behavior available with or without a focused control, and cover both cases in keyboard navigation checks for new dialogs.
 
 ## Development workflow
 
 1. Inspect `git status` before editing. Preserve work already present.
 2. Make a focused, independently reviewable change. Wire controls to their real operations and report failures in English.
-3. Build with `dotnet build KanataGui.slnx`. Run the checks described in the README. Exercise the installed Kanata parser for changes to generated configurations or command arguments.
+3. Build with `dotnet build KanataStudio.slnx`. Run the checks described in the README. Exercise the installed Kanata parser for changes to generated configurations or command arguments.
 4. Update the user guide when workflows, shortcuts, configuration handling, or logon behavior changes.
 5. Inspect the staged diff and commit working milestones using imperative English subjects. Keep generated binaries, machine paths, personal profiles, and build intermediates out of Git.
 
@@ -36,11 +37,11 @@ Versioning reads the first-parent Git history, so use fast-forward integration o
 
 Pass the executable and its arguments separately. Launch directly with the profile directory as the working directory. Validate with Kanata before starting it or installing a logon entry. Only stop processes started by the current editor session. Keep the user's real Startup folder untouched during automated checks.
 
-Use the TTY build with `--check --no-wait --cfg <path>` for parser integration checks. Include a valid and an invalid document, a path with spaces, and a destination-relative include. Record the actual exit status and diagnostics. Run the console checks with `dotnet run --project tests/KanataGui.Checks` once the harness is implemented.
+Use the TTY build with `--check --no-wait --cfg <path>` for parser integration checks. Include a valid and an invalid document, a path with spaces, and a destination-relative include. Record the actual exit status and diagnostics. Run the console checks with `dotnet run --project tests/KanataStudio.Checks` once the harness is implemented.
 
 ## Visual Verification Rule
 
-After modifying any UI layout, styles, icons, or canvas rendering in `KanataGui`:
+After modifying any UI layout, styles, icons, or canvas rendering in `KanataStudio`:
 
 1. Run `dotnet test` to regenerate the headless PNG screenshots.
 2. Inspect the generated PNG screenshots directly (using image viewing/inspection) to verify visual alignment, readable labels, crisp icons, and zero overlapping or clipped elements before finishing the task.

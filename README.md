@@ -2,6 +2,20 @@
 
 Kanata Studio is an Avalonia editor for native Kanata keyboard profiles on Windows and Linux. Pick keys, compose actions, and edit aliases and chords visually. Run the current layout with your installed Kanata executable or export it as a checked profile. A portable .NET helper manages per-user login entries on Windows, Linux, and macOS. [Development handoff](docs/HANDOFF.md)
 
+[![Kanata Studio workspace with an ANSI 75% keyboard, layer controls, action libraries, and Run toolbar](docs/screenshots/workspace.png)](docs/screenshots/workspace.png)
+
+## Explore the editor
+
+Select keys on a physical keyboard, build actions in visual editors, and keep your configuration in Kanata's native `.kbd` format. Click any screenshot for a full-size view.
+
+| Physical keyboard layouts | Tap-hold actions |
+| --- | --- |
+| [![ThinkPad ABNT layout with Brazilian key legends, ISO Enter, and hardware indicators](docs/screenshots/thinkpad-abnt.png)](docs/screenshots/thinkpad-abnt.png) | [![Tap-hold editor with recognition modes, separate timeouts, and tap and hold actions](docs/screenshots/tap-hold.png)](docs/screenshots/tap-hold.png) |
+| Choose from ten built-in layouts or import a custom JSON layout. | Give a key separate tap and hold actions and adjust their timing. |
+| **Profile settings** | **Native source editing** |
+| [![Profile Settings showing the AltGr handling option and settings search](docs/screenshots/profile-settings.png)](docs/screenshots/profile-settings.png) | [![Native Kanata source editor with line numbers, Validate, and Use edits controls](docs/screenshots/native-source.png)](docs/screenshots/native-source.png) |
+| Browse and search Kanata options, including platform-specific settings. | Edit the native profile and validate it with Kanata before applying changes. |
+
 ## Windows installer
 
 The x64 installer targets Windows 10 22H2 and Windows 11. It installs for the current user, adds a **Kanata Studio** Start menu shortcut, and includes the .NET runtime. Install a Kanata TTY executable separately and choose it under **Settings → Select Kanata binary…** if Studio does not find it on `PATH`. [Studio releases](https://github.com/helldio/kanata-studio/releases) · [Kanata releases](https://github.com/jtroo/kanata/releases)
@@ -16,6 +30,37 @@ winget uninstall --id helldio.KanataStudio --exact
 
 To build a new installer and prepare its catalog submission, follow the [Windows release guide](docs/WINDOWS-RELEASE.md).
 
+## Linux packages
+
+Install the latest published AppImage for your Linux architecture with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/helldio/kanata-studio/main/packaging/linux/install.sh | sh
+```
+
+The installer verifies the release SHA-256 checksum, installs for the current user
+without `sudo`, and adds a `kanata-studio` command and application-menu entry.
+Run the same command again to update. It requires `curl`, `sha256sum`, and standard
+Unix tools; no .NET SDK is needed. The current release provides x86_64; ARM64
+requires a release with an `aarch64.AppImage` asset. Install Kanata separately.
+See the [installation guide](docs/LINUX-INSTALL.md) for a specific version,
+installation paths, FUSE requirements, and removal instructions.
+
+Build recipes are available for AppImage, local Flatpak bundles, and the
+`kanata-studio-git` AUR package. AppImage and Flatpak bundle .NET; the AUR recipe
+uses the system .NET runtime. Install Kanata separately. These recipes have not
+been submitted to a package catalog. Flatpak has additional engine and login
+limitations described in the [Linux packaging guide](docs/LINUX-RELEASE.md).
+
+```sh
+./packaging/linux/build.sh appimage x64
+./packaging/linux/build.sh flatpak x64
+# On Arch Linux, copy packaging/aur/PKGBUILD to a build directory and run makepkg -s.
+```
+
+The guide lists prerequisites, ARM64 builds, artifact locations, sandbox
+permissions, and release acceptance checks.
+
 ## Build and run
 
 Install the .NET 10 SDK and a Kanata TTY executable for your operating system. On Linux, use an X11 session or a Wayland session with XWayland enabled. Avalonia 11 uses the X11 backend in both cases. Debian-based systems need `libx11-6`, `libice6`, `libsm6`, and `libfontconfig1`. [Avalonia Linux guide](https://docs.avaloniaui.net/docs/platform-specific-guides/linux) · [Kanata releases](https://github.com/jtroo/kanata/releases)
@@ -23,8 +68,8 @@ Install the .NET 10 SDK and a Kanata TTY executable for your operating system. O
 Run these commands from the repository root.
 
 ```sh
-dotnet build KanataGui.slnx
-dotnet run --no-build --project src/KanataGui
+dotnet build KanataStudio.slnx
+dotnet run --no-build --project src/KanataStudio
 ```
 
 For a release build, add `-c Release` to both commands.
@@ -35,12 +80,14 @@ Open **Settings → About Kanata Studio…** to see the version of the running b
 
 1. Start with the 85-key ANSI 75% / ThinkPad identity-mapped keyboard or use **Open…** to select a UTF-8 `.kbd` profile. **New** restores this identity template as an untitled `kanata.kbd`.
 2. Choose a layer, or click **+** and enter a name. Start with transparent keys (`_`) or copy bindings from an existing layer. To reach a layer named `nav` while typing, assign `(layer-while-held nav)` to a key on your base layer.
-3. Select a key to see its current expression in the inspector below the keyboard. Click **Edit binding…** or double-click the key, then choose **Choose action…**. Click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata preview** to inspect the result. Click **Apply** in the picker and again in the binding dialog. **Edit native expression** also supports Enter to apply and Shift+Enter for a line break. **Cancel** discards the dialog's draft.
+3. Select a key to see its current expression in the inspector below the keyboard. Click **Edit binding…** or double-click the key. The **Kanata expression** field shows the current binding and lets you edit it directly. For visual editing, choose **Choose action…**, click a keyboard key or search the categorized list, add modifier pills, and expand **Kanata expression** to inspect or edit the result. Click **Apply** in the picker to update the same **Kanata expression** field, then **Apply** in the binding dialog. The expression field supports Enter to apply and Shift+Enter for a line break. Invalid syntax shows an inline error and disables **Apply**. **Cancel** discards the dialog's draft.
 4. An asterisk in the title and the **Unsaved edits** badge mark changes since the last open or save. **Save** (Ctrl+S) validates and writes the active file. The first save asks for a destination. **Export…** (Ctrl+Shift+S) chooses a destination and makes it the active profile. If another application changed the file on disk, direct save reports the conflict. Opening another profile, creating a new one, or closing the window prompts before discarding edits.
 
 Before the first overwrite of each profile in a Studio session, **Save** and **Export** copy the current file to a sibling such as `kanata.kbd.bak`. Later saves in the same session keep that copy. The first overwrite in a new session refreshes the backup. If backup creation fails, Studio leaves the profile on disk and reports the failure. To recover, open the backup as a native profile or copy it to a new `.kbd` file.
 
 Invalid action syntax and invalid or duplicate layer names show an inline message and disable the dialog's commit button until corrected.
+
+Press **Esc** to leave the current dialog without applying its draft. This works immediately after opening the dialog, without clicking a control, and while editing a text field. In nested editors, Esc returns to the parent dialog. In the main window, Esc closes the application through the normal close workflow: unsaved profile edits require confirmation, and Studio stops any Kanata process owned by the current session. Pressing Esc in the discard confirmation cancels closing and returns to the profile.
 
 ### Keyboard view and layers
 
@@ -138,7 +185,7 @@ To change the setting, open **Settings** and choose **Profile Settings…**. Und
 
 ## Advanced actions
 
-In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. Choose an entry to edit it, or create a named action to assign to a key. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
+In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Overrides** list the corresponding named actions and direct key bindings across layers. When **Chords**, **Tap-Dance**, or **Overrides** has no entries, its palette button opens the creation dialog directly. **Apply** adds the first item to the profile draft; **Cancel** leaves the profile unchanged. Once an item exists, the button opens the list so you can edit it or create more. Tap-dance and override creation ask for an alias name and start with the corresponding action; click that action to customize it with the visual picker. **Aliases** opens all of the main file's named actions. Create an alias or edit its action with the same picker used on the keyboard. Inside the picker, **Alias** searches available declarations and can create a new alias within the current draft. Nested dialogs apply to their parent. Save or Export writes the changes to disk.
 
 | Picker | Controls |
 | --- | --- |
@@ -152,6 +199,8 @@ In the action palette below the inspector, **Tap-Dance**, **Macros**, and **Over
 | Special | Set a one-shot modifier or layer and timeout, configure Caps Word capitalization and continuation keys, or select live reload, transparent, or no action. |
 
 Open **Chords** to create, edit, or delete a global input chord. Click at least two keys, choose its output, set the timeout (40 ms initially), select a release behavior, and mark any disabled layers. Applying the first chord enables Kanata's required `concurrent-tap-hold` setting. Deleting a chord preserves the other rows and leaves this setting available for other bindings.
+
+**Kanata expression** is editable in the Chords, Tap-Dance, Macros, Overrides, and Aliases lists and their visual editors. Expand the field to edit the selected action directly. In a chord list, enter one row with its five fields; the chord editor also accepts a single-chord `defchordsv2` form. The alias editor shows a complete `defalias` declaration, while the lists show the selected alias's action. Invalid drafts display an error and disable **Apply**. Applying uses the typed expression; changing a visual control regenerates the field from those controls. **Cancel** or **Esc** discards the current dialog's draft. Save, Export, and Run still validate the profile with the installed Kanata engine.
 
 The picker reads supported actions from existing profiles. An unfamiliar action can be retained in place or replaced. Studio keeps the native source, including unsupported directives, unknown `defcfg` options, comments, line endings, and includes. A binding edit changes its source span. If a replacement removes the part of the binding that held a comment, Studio keeps the comment immediately before the new action. The parser resolves includes during validation. Visual selectors enumerate supported definitions in the main file.
 
@@ -184,9 +233,9 @@ After enabling startup, opening or exporting another profile or selecting anothe
 **Linux and macOS command line.** Build or run the portable startup project directly with the .NET 10 SDK. Pass the installed Kanata executable and the saved profile. Repeat `enable` to update either path. The following commands run from the repository root.
 
 ```sh
-dotnet run --project src/KanataGui/Startup -- enable "/path/to/kanata" "/path/to/my profile.kbd"
-dotnet run --project src/KanataGui/Startup -- status
-dotnet run --project src/KanataGui/Startup -- disable
+dotnet run --project src/KanataStudio/Startup -- enable "/path/to/kanata" "/path/to/my profile.kbd"
+dotnet run --project src/KanataStudio/Startup -- status
+dotnet run --project src/KanataStudio/Startup -- disable
 ```
 
 On Linux the helper writes `$XDG_CONFIG_HOME/autostart/kanata.desktop`, defaulting to `~/.config/autostart/kanata.desktop`. Use a desktop session with XDG autostart and an account with access to the configured input devices. On macOS it writes `~/Library/LaunchAgents/com.jtroo.kanata.plist` with a separate argument vector and working directory. The installed Kanata binary needs its normal device and Accessibility permissions. Entries take effect at the next graphical login. The helper reports a naming conflict if another program owns that entry. [XDG executable format](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html) · [Apple LaunchAgents](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html)
@@ -196,8 +245,8 @@ On Linux the helper writes `$XDG_CONFIG_HOME/autostart/kanata.desktop`, defaulti
 With Kanata on `PATH`, run the checks on Windows or Linux. The Windows shortcut checks also require the GUI companion of the installed TTY executable.
 
 ```sh
-dotnet test KanataGui.slnx
-dotnet run --project tests/KanataGui.Checks
+dotnet test KanataStudio.slnx
+dotnet run --project tests/KanataStudio.Checks
 ```
 
 Both commands run the console harness. To supply a parser outside `PATH`, set `KANATA_TEST_EXECUTABLE` to the full path of a Kanata TTY executable, or pass the path after `--` when running the console harness directly. The harness exercises advanced-action round trips, comment-preserving edits, restart, early exit, and snapshot cleanup. It prints parser exit codes and diagnostics for valid and invalid profiles with relative includes under paths containing spaces and Unicode. Startup checks use temporary directories. Linux tests exercise the uinput preflight with a probe executable.
@@ -208,7 +257,15 @@ The native preservation tests edit saved workstation and text-editing fixtures t
 
 Physical layout tests compare the shipped JSON with the embedded presets, round-trip geometry and legends, and check custom layout discovery, import, and validation in temporary directories. The headless suite imports the documented Corne-style example and checks the cap positions and the profile text.
 
-The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj`.
+The Avalonia headless tests drive the modal editors and definition libraries, check native previews and inline validation, and verify the committed changes. They render Skia screenshots into `artifacts/screenshots/` and audit control bounds and sibling button overlap, including at the minimum main-window size. The audit allows content in a scroll viewport when the user can scroll it fully into view. Run the headless tests without an installed Kanata binary or display server with `dotnet test tests/KanataStudio.Checks/Screenshots/KanataStudio.Screenshots.csproj`.
+
+On Linux with an X11 or XWayland display and a session D-Bus, run the desktop shutdown check separately:
+
+```sh
+dotnet run --project tests/KanataStudio.Checks -- --desktop-smoke
+```
+
+This opens and closes the real application five times from a temporary working directory. It checks both the exit status and standard error for unhandled exceptions, including D-Bus callbacks after the desktop lifetime returns. It does not start Kanata or change login entries.
 
 ## Repository guide
 
@@ -217,11 +274,11 @@ The Avalonia window owns the active immutable `Keymap`, selected layer, saved-te
 | Directory | Responsibility |
 | --- | --- |
 | `layouts/` | Shipped JSON physical keyboard layouts |
-| `src/KanataGui.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
-| `src/KanataGui/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
-| `src/KanataGui/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
-| `tests/KanataGui.Checks/` | Document, parser, file handling, and Avalonia integration checks |
-| `tests/KanataGui.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
+| `src/KanataStudio.Core/` | Portable native document model, source spans, keyboard geometry, and edits |
+| `src/KanataStudio/` | Avalonia editor, file dialogs, profile I/O, and Windows/Linux runtime adapters |
+| `src/KanataStudio/Startup/` | Portable startup executable, native registration adapters, and shared profile validation |
+| `tests/KanataStudio.Checks/` | Document, parser, file handling, and Avalonia integration checks |
+| `tests/KanataStudio.Checks/Synthetic/` | Seeded profile round trips through the Kanata TTY parser |
 
 The contributor guide records project boundaries and Git conventions. The handoff includes the verified checkpoint and remaining acceptance criteria. [AGENTS.md](AGENTS.md) · [HANDOFF.md](docs/HANDOFF.md)
 

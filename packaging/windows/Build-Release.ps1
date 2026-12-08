@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $compiler = (Get-Command -Name $IsccPath -CommandType Application).Source
-$project = Join-Path $repo 'src\KanataGui\KanataGui.csproj'
+$project = Join-Path $repo 'src\KanataStudio\KanataStudio.csproj'
 
 $version = dotnet msbuild $project -nologo -verbosity:quiet -target:ResolveKanataVersion -getProperty:Version
 if ($LASTEXITCODE -ne 0 -or $version -isnot [string] -or $version -cnotmatch '^\d+\.\d+\.\d+$') {
@@ -31,7 +31,7 @@ try {
 
     $notices = Join-Path $publish 'Third-party notices'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices') -Destination $notices -Recurse
-    $deps = Get-Content -LiteralPath (Join-Path $publish 'KanataGui.deps.json') -Raw | ConvertFrom-Json -AsHashtable
+    $deps = Get-Content -LiteralPath (Join-Path $publish 'KanataStudio.deps.json') -Raw | ConvertFrom-Json -AsHashtable
     $assets = Get-Content -LiteralPath (Join-Path (Split-Path $project) 'obj\project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
     foreach ($library in $deps.libraries.GetEnumerator()) {
         if ($library.Value.type -notin 'package', 'runtimepack') { continue }

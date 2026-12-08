@@ -1,0 +1,21 @@
+{
+  "app-id": "io.github.helldio.KanataStudio",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "25.08",
+  "sdk": "org.freedesktop.Sdk",
+  "command": "kanata-studio",
+  "finish-args": [
+    "--share=ipc",
+    "--socket=x11",
+    "--device=dri",
+    "--filesystem=home"
+  ],
+  "modules": [
+    {
+      "name": "kanata-studio",
+      "buildsystem": "simple",
+      "build-commands": ["cp -a payload/. /app/"],
+      "sources": [{"type": "dir", "path": "payload", "dest": "payload"}]
+    }
+  ]
+}

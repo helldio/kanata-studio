@@ -1,8 +1,0 @@
-<Solution>
-  <Project Path="src/KanataGui.Core/KanataGui.Core.csproj" />
-  <Project Path="src/KanataGui/KanataGui.csproj" />
-  <Project Path="src/KanataGui/Startup/KanataGui.Startup.csproj" />
-  <Project Path="tests/KanataGui.Checks/KanataGui.Checks.csproj" />
-  <Project Path="tests/KanataGui.Checks/Screenshots/KanataGui.Screenshots.csproj" />
-  <Project Path="tests/KanataGui.Checks/Synthetic/KanataGui.Synthetic.csproj" />
-</Solution>

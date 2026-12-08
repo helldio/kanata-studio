@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.helldio.KanataStudio</id>
+  <name>Kanata Studio</name>
+  <summary>Edit native Kanata keyboard profiles</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.helldio"><name>helldio</name></developer>
+  <description>
+    <p>Kanata Studio is a visual editor for native Kanata keyboard profiles.
+    Select keys, compose actions, and edit aliases and chords while preserving
+    comments and configuration sections outside the edited region.</p>
+    <p>Use a separately installed Kanata executable to validate profiles and
+    run keyboard mappings. Input device permissions must be configured separately.</p>
+  </description>
+  <launchable type="desktop-id">io.github.helldio.KanataStudio.desktop</launchable>
+  <url type="homepage">https://github.com/helldio/kanata-studio</url>
+  <url type="bugtracker">https://github.com/helldio/kanata-studio/issues</url>
+  <provides><binary>kanata-studio</binary></provides>
+  <content_rating type="oars-1.1" />
+</component>
