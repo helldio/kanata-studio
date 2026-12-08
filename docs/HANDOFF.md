@@ -150,9 +150,7 @@ The repository builds a per-user Windows x64 Inno Setup installer and versioned 
 
 On Windows, the solution built with zero warnings and errors, and `dotnet test` passed 240 synthetic and 46 headless tests plus the console harness. The separate console run used Kanata 1.12.0 TTY. A profile under a path with spaces and a destination-relative include returned exit 0 with `config file is valid`. An invalid binding returned exit 1 with `Unknown key/action: not-a-kanata-action`, and removing the include returned exit 1 with `Referenced unknown alias copy`.
 
-WinGet accepted the `0.2.1` manifests. The Windows smoke test silently installed a local `0.2.0` candidate, launched Studio, upgraded in place to `0.2.1`, and verified the Start menu shortcut, app version, bundled notices, and WinGet uninstall. A test profile outside the installation directory was preserved.
-
-The public `v0.2.1` release is live. In Windows Sandbox, WinGet downloaded the published installer and verified its SHA-256. SmartScreen displayed an unrecognized-app prompt before setup could run, so the unattended WinGet installation remains unverified. The submission manifests use schema 1.28.0 as requested by the WinGet PR template. Catalog submission is pending.
+WinGet accepted the `0.2.1` manifests. The Windows smoke test silently installed a local `0.2.0` candidate, launched Studio, upgraded in place to `0.2.1`, and verified the Start menu shortcut, app version, bundled notices, and WinGet uninstall. A test profile outside the installation directory was preserved. The public release asset and catalog submission are pending.
 
 ## v0.1.0 baseline checkpoint
 
