@@ -20,6 +20,21 @@ Select keys on a physical keyboard, build actions in visual editors, and keep yo
 
 The x64 installer targets Windows 10 22H2 and Windows 11. It installs for the current user, adds a **Kanata Studio** Start menu shortcut, and includes the .NET runtime. Install a Kanata TTY executable separately and choose it under **Settings → Select Kanata binary…** if Studio does not find it on `PATH`. [Studio releases](https://github.com/helldio/kanata-studio/releases) · [Kanata releases](https://github.com/jtroo/kanata/releases)
 
+To install from Windows PowerShell 5.1 or PowerShell 7, download and review the installer script.
+
+```powershell
+Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/helldio/kanata-studio/main/packaging/windows/install.ps1 -OutFile install.ps1
+```
+
+After reviewing it, run it as your normal desktop user.
+
+```powershell
+Unblock-File -LiteralPath .\install.ps1
+.\install.ps1
+```
+
+The script verifies the Windows setup executable against the SHA-256 digest published by GitHub before running it. Close Studio and run the script again to update, or use `.\install.ps1 -Version 0.2.1` to select a specific release.
+
 Once the package is listed in the WinGet community catalog, use these commands to install, update, or uninstall it. You can also uninstall from **Settings → Apps → Installed apps**.
 
 ```powershell
