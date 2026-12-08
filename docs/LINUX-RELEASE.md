@@ -128,13 +128,22 @@ On Arch Linux, with `base-devel` installed:
 
 ```sh
 mkdir -p /tmp/kanata-studio-aur
-cp packaging/aur/PKGBUILD /tmp/kanata-studio-aur/
+cp packaging/aur/PKGBUILD packaging/aur/kanata-studio-launcher \
+  packaging/aur/io.github.helldio.KanataStudio.desktop \
+  packaging/aur/io.github.helldio.KanataStudio.metainfo.xml /tmp/kanata-studio-aur/
 cd /tmp/kanata-studio-aur
 makepkg -s
 makepkg --printsrcinfo > .SRCINFO
 # Inspect the package before installing:
 bsdtar -tf kanata-studio-git-*.pkg.tar.zst
 ```
+
+The AUR directory carries its own launcher, desktop entry, and AppStream metadata,
+with SHA-256 checksums. Include these three files alongside `PKGBUILD` and
+`.SRCINFO` in the separate AUR checkout. Keep them synchronized with the shared
+files under `packaging/linux` when changing desktop integration, and regenerate
+the checksums. This lets the recipe build published source before upstream
+packaging changes have been released.
 
 Run makepkg as a regular user. Restore downloads NuGet dependencies in `prepare()`;
 `build()` publishes with `--no-restore`. The package installs under

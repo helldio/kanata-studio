@@ -68,6 +68,39 @@ publish produced the renamed executable and assemblies, and notice collection
 succeeded. Shell syntax, desktop entries, AUR metadata, and checksums passed
 validation. Windows installer execution remains unverified on this Linux host.
 
+## AUR submission checkpoint
+
+The AUR recipe now carries checksummed launcher, desktop, and AppStream files in
+`packaging/aur`, so it builds the published upstream commit without depending on
+unpublished packaging files. Copy all of these files into the separate AUR
+checkout; the Linux guide includes the updated command. Runtime dependencies now
+include the hicolor icon hierarchy and explicit native runtime dependencies.
+MSBuild PathMap removes source-directory references from Core and Startup, though
+Avalonia still embeds a build-directory reference in KanataStudio.dll.
+
+On CachyOS Linux x64 with .NET SDK 10.0.114, the solution build passed without
+warnings or errors. Kanata 1.12.0 passed the console harness: valid profiles and
+relative includes exited 0; invalid actions and missing includes exited 1 with
+`Unknown key/action: not-a-kanata-action` and `Referenced unknown alias copy`.
+The solution test run passed 240 synthetic and 45 headless tests, with the same
+previously documented NativeProfileSource viewport failure. No UI was changed.
+Desktop and AppStream validation passed. Native makepkg built the package from
+GitHub commit 923c0bf, without unpublished source files.
+
+A clean official Arch Linux container also built the package successfully.
+namcap reported no errors after adding hicolor-icon-theme; remaining warnings
+cover upstream Skia/HarfBuzz hardening, unused native links, and runtime-loaded
+dependencies. The container build is not a graphical install/login smoke test.
+
+AUR RPC returned no existing `kanata-studio-git` package. SSH host verification
+matched the Ed25519 fingerprint published on the AUR HTTPS homepage, but
+noninteractive authentication failed with `Permission denied (publickey)`.
+Publication remains pending an authenticated AUR key and an explicit exception
+to the contributor rule prohibiting pushes. The separate AUR checkout has its
+files staged, but committing also requires presence confirmation for the configured
+ED25519-SK signing key; the unattended signing attempt was interrupted. No
+commit-signing settings were changed. No upstream or AUR push was made.
+
 ## Linux packaging checkpoint
 
 Linux release preparation now lives under `packaging/linux`, `packaging/flatpak`,

@@ -1,4 +1,4 @@
-# Maintainer: helldio <https://github.com/helldio>
+# Maintainer: helldio <19142572+helldio@users.noreply.github.com>
 pkgname=kanata-studio-git
 pkgver=0.2.1.r28.g923c0bf
 pkgrel=1
@@ -6,7 +6,7 @@ pkgdesc='Visual editor and launcher for native Kanata keyboard profiles'
 arch=('x86_64' 'aarch64')
 url='https://github.com/helldio/kanata-studio'
 license=('GPL-3.0-or-later')
-depends=('dotnet-runtime-10.0' 'libx11' 'libice' 'libsm' 'fontconfig' 'libxext' 'libxrender' 'libxrandr' 'libxi' 'libxcursor' 'libglvnd')
+depends=('glibc' 'libgcc' 'libstdc++' 'sh' 'hicolor-icon-theme' 'dotnet-runtime-10.0' 'libx11' 'libice' 'libsm' 'fontconfig' 'libxext' 'libxrender' 'libxrandr' 'libxi' 'libxcursor' 'libglvnd')
 makedepends=('dotnet-sdk-10.0' 'git')
 optdepends=('kanata: validate profiles and run keyboard mappings')
 provides=('kanata-studio')
